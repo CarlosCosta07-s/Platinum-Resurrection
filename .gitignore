@@ -1,0 +1,9 @@
+# Nunca versionar: ROM, saves e qualquer coisa derivada da ROM
+*.nds
+*.zip
+*.zip.*
+*.sav
+/extract/
+/generated/
+/build/
+__pycache__/
