@@ -12,6 +12,7 @@
 #include "plat_thread.h"
 #include "prof.h"
 #include "port.h"
+#include "ui.h"
 
 /* ganchos do eidos que não se aplicam aqui */
 long bw_arc_member_size(BwArcFile *arc, u32 member) { (void)arc; (void)member; return -1; }
@@ -51,7 +52,7 @@ static void be32(uint8_t *p, uint32_t v)
 
 static void chunk(FILE *f, const char *type, const uint8_t *data, uint32_t n)
 {
-    uint8_t b[4];
+    uint8_t b[4]; 
     be32(b, n); fwrite(b, 1, 4, f);
     fwrite(type, 1, 4, f); fwrite(data, 1, n, f);
     be32(b, ~crc(crc(0xFFFFFFFFu, (const uint8_t *)type, 4), data, n)); fwrite(b, 1, 4, f);
@@ -108,5 +109,14 @@ void video_frame(unsigned long frame)
         snprintf(path, sizeof path, "%s/quadro%06lu.png", dir, frame);
         write_png(path, screens[0], 256, 384);   /* tela de cima e de baixo */
     }
-    if (window_active()) window_frame(screens[0]);
+    if (window_active()) {
+        if (plat_ui_single_enabled()) {
+            int width, height, tx, ty, tw, th;
+            const uint8_t *composed = plat_ui_compose(screens[0], screens[1],
+                                                       &width, &height, &tx, &ty, &tw, &th);
+            if (composed) window_frame_ex(composed, width, height, tx, ty, tw, th);
+        } else {
+            window_frame(screens[0]);
+        }
+    }
 }
