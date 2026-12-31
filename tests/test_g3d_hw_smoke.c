@@ -1243,6 +1243,83 @@ done:
     return result;
 }
 
+
+static int test_model_viewport(void)
+{
+    G3dTarget target;
+    G3dVertex vertices[4] = { 0 };
+    const u32 indices[4] = { 0u, 1u, 2u, 3u };
+    G3dPoly polygon = {
+        .first = 0u,
+        .count = 4u,
+        .attr = 0x001F00C0u,
+        .viewport = (191u << 24) | (127u << 16)
+    };
+    G3dShape shape = {
+        .first_poly = 0u, .n_polys = 1u,
+        .first_vert = 0u, .n_verts = 4u,
+        .node = 0u
+    };
+    G3dModelNode node = { 0 };
+    G3dModelDraw draw = { .shape = 0u, .node = 0u };
+    G3dModel model = {
+        .shapes = &shape, .n_shapes = 1u,
+        .nodes = &node, .n_nodes = 1u,
+        .draws = &draw, .n_draws = 1u,
+        .geom = {
+            .verts = vertices, .n_verts = 4u, .cap_verts = 4u,
+            .idx = (u32 *)indices, .n_idx = 4u, .cap_idx = 4u,
+            .polys = &polygon, .n_polys = 1u, .cap_polys = 1u
+        }
+    };
+    G3dMtx view, projection;
+    u32 left = 0, outside = 0, x, y;
+
+    vertices[0].ox = -FX32_ONE; vertices[0].oy = -FX32_ONE;
+    vertices[1].ox =  FX32_ONE; vertices[1].oy = -FX32_ONE;
+    vertices[2].ox =  FX32_ONE; vertices[2].oy =  FX32_ONE;
+    vertices[3].ox = -FX32_ONE; vertices[3].oy =  FX32_ONE;
+    for (u32 i = 0; i < 4u; i++) {
+        vertices[i].oz = 0;
+        vertices[i].r = vertices[i].g = vertices[i].b = 255u;
+    }
+
+    g3d_mtx_identity(&node.world);
+    g3d_mtx_identity(&view);
+    g3d_mtx_identity(&projection);
+    if (g3d_target_init(&target, G3D_SCREEN_W, G3D_SCREEN_H) != 0) {
+        fprintf(stderr, "model viewport test: could not allocate render target\n");
+        return 1;
+    }
+
+    g3d_target_clear(&target, 0u, 0u, 0u, 0u);
+    g3d_render_model(&target, &model, &view, &projection, NULL);
+
+    for (y = 0; y < G3D_SCREEN_H; y++) {
+        for (x = 0; x < G3D_SCREEN_W; x++) {
+            const u8 *pixel = target.rgba + (y * G3D_SCREEN_W + x) * 4u;
+            if (pixel[3] == 0u) {
+                continue;
+            }
+            if (x < 128u) {
+                left++;
+            } else {
+                outside++;
+            }
+        }
+    }
+    g3d_target_free(&target);
+
+    if (left < 10000u || outside != 0u) {
+        fprintf(stderr, "model viewport: %u pixels inside, %u outside\n",
+                left, outside);
+        return 1;
+    }
+
+    puts("G3D model viewport test: PASS");
+    return 0;
+}
+
 int main(void)
 {
     static const u32 clear_color =
@@ -1319,7 +1396,8 @@ int main(void)
            covered, g3d_hw_frame_count());
     if (test_viewport_clipping() != 0 ||
         test_viewport_state_per_polygon() != 0 ||
-        test_snapshot_quad_viewport() != 0) {
+        test_snapshot_quad_viewport() != 0 ||
+        test_model_viewport() != 0) {
         return 1;
     }
     return run_textured_quad();

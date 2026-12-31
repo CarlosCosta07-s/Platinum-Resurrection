@@ -984,11 +984,18 @@ static void raster_band(G3dTarget *t, const G3dVertex *v, u32 n,
     }
 }
 
+static void raster_polygon_viewport(G3dTarget *t, const G3dVertex *v, u32 n,
+                                    u32 attr, u32 teximage, u32 viewport,
+                                    const G3dTexture *tex)
+{
+    raster_band(t, v, n, attr, teximage, viewport,
+                tex, 0, (s32)t->height - 1, 1);
+}
+
 void g3d_raster_polygon(G3dTarget *t, const G3dVertex *v, u32 n,
                         u32 attr, u32 teximage, const G3dTexture *tex)
 {
-    raster_band(t, v, n, attr, teximage, G3D_VIEWPORT_FULL,
-                tex, 0, (s32)t->height - 1, 1);
+    raster_polygon_viewport(t, v, n, attr, teximage, G3D_VIEWPORT_FULL, tex);
 }
 
 /*
@@ -1280,8 +1287,8 @@ static void draw_shape(G3dTarget *t, const G3dModel *m, G3dGeom *xf,
         for (k = 0; k < poly->count; k++) {
             v[k] = xf->verts[m->geom.idx[poly->first + k]];
         }
-        g3d_raster_polygon(t, v, poly->count, poly->attr, poly->teximage,
-                           tex);
+        raster_polygon_viewport(t, v, poly->count, poly->attr,
+                                poly->teximage, poly->viewport, tex);
     }
 }
 
