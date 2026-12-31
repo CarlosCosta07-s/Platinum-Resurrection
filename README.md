@@ -21,20 +21,22 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Teste contra CPU emulada | instruções e funções do jogo sem diferenças |
 | Boot: threads, VBlank, arquivos, overlays | pronto |
 | Imagem 2D (compositor do eidos) | pronto |
-| Janela, teclado e mouse (Windows e Linux) | pronto |
-| 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade |
+| Janela, teclado, mouse e controle (Windows e Linux) | pronto |
+| 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
 | Som, save | falta |
 
 
-### Modo de uma tela (experimental)
+### Modo widescreen, câmera e qualidade gráfica
 
-A primeira etapa do modo unificado está integrada ao compositor de vídeo. Ela apresenta a tela superior como área principal em uma janela 16:9, mantém a proporção 4:3 do cenário e usa uma cópia escurecida da própria cena para preencher as laterais. A tela inferior fica em um painel flutuante, e os cliques nesse painel são convertidos para as coordenadas de toque originais do DS.
+O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena horizontalmente a 16:9. O mundo ocupa a janela panorâmica inteira, sem esticar personagens ou depender de uma cópia desfocada para completar as laterais. A tela inferior continua em um painel flutuante com toque convertido para as coordenadas DS.
 
-- **F10:** alterna entre o layout tradicional de duas telas e o modo de uma tela.
-- **`PLAT_LAYOUT=single`:** inicia diretamente no modo de uma tela.
-- **`PLAT_LAYOUT=ds`:** inicia no layout tradicional.
+- **F10:** alterna entre o layout DS e o widescreen.
+- **F9:** alterna entre três enquadramentos widescreen: padrão, mais aberto e mais aproximado.
+- **F7:** alterna a resolução interna do 3D entre nativa e 2x. A opção 2x rasteriza quatro vezes mais pixels e pode reduzir a velocidade em CPUs mais fracas.
+- **F8:** alterna entre filtragem de pixels nítida (nearest) e suave (linear).
+- **Controle:** suporte SDL GameController para direcional, analógico esquerdo, botões, Start/Back e ombros.
 
-Este é somente o primeiro estágio da mecânica: o painel ainda mostra a tela inferior original do jogo. Os menus redesenhados, a identificação de cenas específicas de Platinum e a ampliação real do campo de visão 3D ainda precisam ser implementados. O modo tradicional permanece disponível como fallback.
+O modo de duas telas e a resolução 3D nativa continuam sendo as opções de compatibilidade e desempenho. O enquadramento ampliado ainda precisa de validação em mapas com limites próximos: o carregamento de blocos além da área normal do jogo não foi expandido nesta etapa. As receitas de menus específicas de Platinum e o redesenho da interface permanecem trabalho separado.
 
 ### O que ainda é de mentira
 
@@ -94,6 +96,8 @@ sobre o programa.
 | Tela de toque | Clique do mouse na tela de baixo ou no painel flutuante |
 | Alternar layout | F10 |
 | Acelerar | Segurar Tab |
+| Resolução 3D e filtro | F7 / F8 |
+| Preset de câmera widescreen | F9 |
 | Tela cheia | F11 |
 
 Se o jogo parar em algo que o port não suporta, ele grava `platinum-erro.txt`.
@@ -106,6 +110,8 @@ python3 tests/test_diff.py --extract extract
 python3 tools/check_3d_assets.py sua_rom.nds
 cc -std=c11 -Wall -Wextra -Werror -Iruntime runtime/ui.c tests/test_ui.c -o test_ui
 ./test_ui
+cc -std=gnu11 -Wall -Wextra -Werror -Iruntime -Ithird_party/eidos/sdk -Ithird_party/eidos/engine/g3d runtime/quality.c runtime/camera.c tests/test_runtime_options.c -o test_runtime_options
+./test_runtime_options
 ```
 
 `check_3d_assets.py` lê a ROM sem extrair nem copiar seu conteúdo: valida a
@@ -118,7 +124,8 @@ visual do mapa real com a ROM.
 
 Variáveis de ambiente: `PLAT_HEADLESS=1` roda sem janela (o argumento numérico
 limita os desvios); `PLAT_SHOTS=pasta` e `PLAT_EVERY=n` gravam as telas em PNG;
-`PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro; `PLAT_LAYOUT=single` inicia no modo de uma tela;
+`PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro; `PLAT_LAYOUT=single` inicia no modo de uma tela; `PLAT_3D_SCALE=2` inicia com 3D em 2x;
+`PLAT_CAMERA=wide|relaxed|close` escolhe o enquadramento inicial; `PLAT_FILTER=linear` inicia com filtragem suave;
 `PLAT_TRACE=1` lista as funções executadas; `PLAT_FPS=1` mostra a velocidade.
 
 ## Licença
@@ -132,9 +139,10 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `tools/` extração da ROM, símbolos e compilação
 - `recompiler/` tradutor ARM/Thumb para C
 - `runtime/` CPU, despachante, memória e integração do hardware 3D
-- `runtime/ui.c`, `runtime/ui.h` compositor inicial do modo de uma tela
+- `runtime/ui.c`, `runtime/ui.h` composição widescreen e painel flutuante
+- `runtime/camera.c`, `runtime/quality.c` enquadramento e escala interna 3D
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos
-- `tests/` comparação com Unicorn e teste sintético do hardware 3D
+- `tests/` comparação com Unicorn, teste sintético do 3D e testes do compositor/câmera
 - `tools/check_3d_assets.py` valida os modelos/texturas da ROM local
 - `docs/plano.md` próximos passos
 
