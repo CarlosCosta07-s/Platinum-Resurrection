@@ -434,6 +434,8 @@ static void observe_standard_menu(uint32_t address)
 
     standard_menu = next;
     standard_last_seen_frame = frame_number;
+    /* Generic action/confirmation menus are modal over the active list. */
+    memset(&list_menu, 0, sizeof list_menu);
     return;
 
 invalid:
@@ -960,7 +962,6 @@ static void draw_native_bag_menu(uint8_t *rgba, unsigned width,
     int rows_height = 79;
     int row_step = menu->max_display ? rows_height / (int)menu->max_display : 9;
     unsigned tab_count = menu->accessible_pocket_count;
-    unsigned slot;
 
     if (row_step < 8) row_step = 8;
     if (row_step > 12) row_step = 12;
@@ -981,9 +982,18 @@ static void draw_native_bag_menu(uint8_t *rgba, unsigned width,
     draw_text_in_rect(rgba, width, height, scale, 76, 11,
                       bag_pocket_name(menu->pocket_type), paper,
                       76, 9, 155, 11);
-    draw_text_in_rect(rgba, width, height, scale, 210, 11,
-                      "ITEMS", (Color){195, 213, 222},
-                      210, 9, 30, 11);
+    {
+        unsigned amount = menu->occupied_count;
+        char number[4];
+        unsigned digits = 0;
+        if (amount >= 100u) number[digits++] = (char)('0' + (amount / 100u) % 10u);
+        if (amount >= 10u) number[digits++] = (char)('0' + (amount / 10u) % 10u);
+        number[digits++] = (char)('0' + amount % 10u);
+        number[digits] = '\\0';
+        draw_text_in_rect(rgba, width, height, scale, 213, 11,
+                          number, (Color){195, 213, 222},
+                          210, 9, 34, 11);
+    }
 
     /* Pocket navigation: only pockets present in this BagContext are shown. */
     if (tab_count > 0u) {
@@ -1057,19 +1067,16 @@ static void draw_native_bag_menu(uint8_t *rgba, unsigned width,
     fill_rect(rgba, width, height, scale, 7, 119, 105, 24, panel);
     outline_rect(rgba, width, height, scale, 7, 119, 105, 24,
                  panel_edge, 1);
-    draw_text(rgba, width, height, scale, 13, 123, "POCKET", (Color){195, 213, 222});
+    draw_text(rgba, width, height, scale, 13, 123, "CURRENT POCKET", (Color){195, 213, 222});
     draw_text_in_rect(rgba, width, height, scale, 13, 132,
                       bag_pocket_name(menu->pocket_type), paper,
                       12, 130, 91, 9);
-    draw_text(rgba, width, height, scale, 85, 132, "TOTAL", gold);
 
     /* The original lower description/item-preview area (y=144..191) stays live. */
     fill_rect(rgba, width, height, scale, 7, 143, 242, 1, gold);
     outline_rect(rgba, width, height, scale, 7, 145, 242, 44, panel_edge, 1);
 
-    /* Keep a clear item-count indicator in the redesigned list header. */
-    slot = menu->occupied_count;
-    (void)slot;
+    /* The occupied-slot count is shown in the BAG header. */
 }
 
 void plat_native_menu_render_list(uint8_t *rgba, unsigned width,
@@ -1089,7 +1096,7 @@ void plat_native_menu_render_list(uint8_t *rgba, unsigned width,
 
     if (!rgba || scale < 1u || scale > 2u ||
         width != DS_WIDTH * scale || height != DS_HEIGHT * scale ||
-        !list_menu_is_active() ||
+        !list_menu_is_active() || standard_menu_is_active() ||
         (visible && frame_number - last_seen_frame <= 1u) ||
         menu->screen != (bottom_screen ? 1u : 0u))
         return;
