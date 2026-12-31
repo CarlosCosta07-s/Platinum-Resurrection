@@ -425,50 +425,7 @@ static void draw_text(uint8_t *rgba, unsigned width, unsigned height,
     }
 }
 
-static void draw_icon(uint8_t *rgba, unsigned width, unsigned height,
-                      unsigned scale, uint8_t option, int x, int y)
-{
-    const Color outline = {35, 62, 82};
-    Color main = {86, 137, 170};
-    switch (option) {
-    case 0: main = (Color){205, 77, 73}; break;
-    case 1: main = (Color){205, 91, 83}; break;
-    case 2: main = (Color){180, 132, 75}; break;
-    case 3: main = (Color){207, 172, 78}; break;
-    case 4: main = (Color){86, 143, 177}; break;
-    case 5: main = (Color){127, 143, 151}; break;
-    case 6: main = (Color){105, 155, 112}; break;
-    case 7: main = (Color){143, 118, 165}; break;
-    case 8: main = (Color){143, 132, 112}; break;
-    default: break;
-    }
-
-    fill_rect(rgba, width, height, scale, x, y, 11, 11, outline);
-    fill_rect(rgba, width, height, scale, x + 1, y + 1, 9, 9, main);
-    fill_rect(rgba, width, height, scale, x + 2, y + 2, 7, 1,
-              (Color){240, 245, 247});
-    fill_rect(rgba, width, height, scale, x + 2, y + 8, 7, 1,
-              (Color){55, 82, 101});
-
-    if (option == 0 || option == 3 || option == 4) {
-        fill_rect(rgba, width, height, scale, x + 5, y + 2, 1, 7,
-                  (Color){240, 245, 247});
-    } else if (option == 1) {
-        fill_rect(rgba, width, height, scale, x + 1, y + 5, 9, 1,
-                  (Color){32, 48, 63});
-        fill_rect(rgba, width, height, scale, x + 4, y + 4, 3, 3,
-                  (Color){244, 247, 248});
-    } else if (option == 2) {
-        fill_rect(rgba, width, height, scale, x + 3, y + 1, 5, 2,
-                  (Color){240, 221, 181});
-        fill_rect(rgba, width, height, scale, x + 3, y + 4, 5, 1,
-                  (Color){94, 67, 47});
-    } else if (option == 5) {
-        fill_rect(rgba, width, height, scale, x + 4, y + 4, 3, 3,
-                  (Color){232, 238, 241});
-    } else if (option == 6) {
-        fill_rect(rgba, width, height, scale, x + 3, y + 4, 6, 2,
-   static const char *option_label(uint8_t option)
+static const char *option_label(uint8_t option)
 {
     static const char *labels[] = {
         "POKEDEX", "POKEMON", "BAG", "TRAINER CARD", "SAVE",
@@ -594,9 +551,7 @@ static void draw_save_center(uint8_t *rgba, unsigned width, unsigned height,
                   is_active ? ink : muted);
         draw_text_in_rect(rgba, width, height, scale, x + 5, y + 15,
                           status, status_color, x + 4, y + 14, 55, 8);
-        if (is_active) {
-            fill_rect(rgba, width, height, scale, x + 55, y + 4, 3, 3, gold);
-        }
+        if (is_active) fill_rect(rgba, width, height, scale, x + 55, y + 4, 3, 3, gold);
     }
 
     {
@@ -629,10 +584,8 @@ void plat_native_menu_render(uint8_t *rgba, unsigned width, unsigned height,
     int list_y = 52;
 
     if (!rgba || scale < 1 || scale > 2 || !plat_native_menu_is_active() ||
-        width != DS_WIDTH * scale || height != DS_HEIGHT * scale)
-        return;
+        width != DS_WIDTH * scale || height != DS_HEIGHT * scale) return;
 
-    /* Painel integral: o menu substitui a composição antiga, não só uma janela. */
     fill_rect(rgba, width, height, scale, 0, 0, 256, 192, navy);
     fill_rect(rgba, width, height, scale, 0, 0, 256, 24, dark);
     fill_rect(rgba, width, height, scale, 0, 23, 256, 1, gold);
@@ -646,7 +599,7 @@ void plat_native_menu_render(uint8_t *rgba, unsigned width, unsigned height,
     outline_rect(rgba, width, height, scale, 99, 26, 149, 140,
                  (Color){157, 181, 194}, 1);
 
-    draw_text(rgba, width, height, scale, 13, 12, "PLATINUM", paper);
+    draw_text(rgba, width, height, scale, 13, 12, "PLATINUM", pale);
     draw_text(rgba, width, height, scale, 170, 12, "FIELD CONSOLE", pale);
     fill_rect(rgba, width, height, scale, 13, 30, 32, 2, gold);
     draw_text(rgba, width, height, scale, 13, 38, "JOURNEY", muted);
@@ -701,11 +654,6 @@ void plat_native_menu_render(uint8_t *rgba, unsigned width, unsigned height,
     draw_text(rgba, width, height, scale, 92, 173, "B BACK", (Color){177, 198, 209});
     draw_text(rgba, width, height, scale, 164, 173, "START MENU", gold);
 }
-
-          is_selected ? text : muted);
-    }
-}
-
 
 static void draw_text_in_rect(uint8_t *rgba, unsigned width, unsigned height,
                               unsigned scale, int x, int y, const char *text,
