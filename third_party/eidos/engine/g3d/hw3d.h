@@ -406,6 +406,8 @@ int g3d_hw_wide_capture(void);
                                  * No frame is marked with it: the battle
                                  * draws them so only where the renderer
                                  * names it                                */
+#define G3D_SNAP_FAR_HIDE 0x200u /* a polygon crossing the far plane with
+                                  * POLYGON_ATTR bit 12 clear is discarded */
 
 /* The G3D_SNAP_* features the GPU renderer draws itself (its platform
  * layer says so once its shaders are up).  A frame that uses a feature

@@ -238,6 +238,75 @@ static int run_textured_quad(void)
     return 0;
 }
 
+
+static u32 count_drawn_pixels(const G3dTarget *target)
+{
+    u32 count = 0;
+    u32 i, total = target->width * target->height;
+
+    for (i = 0; i < total; i++) {
+        if (target->rgba[i * 4u + 3u] != 0) {
+            count++;
+        }
+    }
+    return count;
+}
+
+static int test_far_plane_clipping(void)
+{
+    G3dTarget target;
+    G3dVertex tri[3] = { 0 };
+    const u32 attr = 0x001F00C0u; /* opaque, draw both faces */
+    u32 drawn;
+    int result = 1;
+
+    tri[0].x = -FX32_ONE; tri[0].y = -FX32_ONE;
+    tri[1].x =  FX32_ONE; tri[1].y = -FX32_ONE;
+    tri[2].x = 0;          tri[2].y =  FX32_ONE;
+    tri[0].w = tri[1].w = tri[2].w = FX32_ONE;
+    tri[0].z = tri[1].z = 0;
+    tri[2].z = 2 * FX32_ONE; /* one vertex is beyond the far plane */
+    tri[0].r = tri[0].g = tri[0].b = 255;
+    tri[1].r = tri[1].g = tri[1].b = 255;
+    tri[2].r = tri[2].g = tri[2].b = 255;
+
+    if (g3d_target_init(&target, G3D_SCREEN_W, G3D_SCREEN_H) != 0) {
+        fprintf(stderr, "far-plane test: could not allocate render target\n");
+        return 1;
+    }
+
+    g3d_target_clear(&target, 0, 0, 0, 0);
+    g3d_raster_polygon(&target, tri, 3, attr, 0, NULL);
+    drawn = count_drawn_pixels(&target);
+    if (drawn != 0) {
+        fprintf(stderr, "far-plane test: polygon without bit 12 drew %u pixels\n", drawn);
+        goto done;
+    }
+
+    g3d_target_clear(&target, 0, 0, 0, 0);
+    g3d_raster_polygon(&target, tri, 3, attr | (1u << 12), 0, NULL);
+    drawn = count_drawn_pixels(&target);
+    if (drawn == 0) {
+        fprintf(stderr, "far-plane test: bit 12 did not clip and render the polygon\n");
+        goto done;
+    }
+
+    tri[2].z = 0;
+    g3d_target_clear(&target, 0, 0, 0, 0);
+    g3d_raster_polygon(&target, tri, 3, attr, 0, NULL);
+    if (count_drawn_pixels(&target) == 0) {
+        fprintf(stderr, "far-plane test: in-range polygon was rejected\n");
+        goto done;
+    }
+
+    puts("G3D far-plane clipping test: PASS");
+    result = 0;
+
+done:
+    g3d_target_free(&target);
+    return result;
+}
+
 int main(void)
 {
     static const u32 clear_color =
@@ -263,6 +332,9 @@ int main(void)
     const u8 *frame;
     const u8 clear_rgb[3] = {32u, 65u, 98u};
 
+    if (test_far_plane_clipping() != 0) {
+        return 1;
+    }
     memcpy(scene, commands, sizeof(commands));
     scene[7].p[0] = vertex_xy(-FX32_ONE, -FX32_ONE);
     scene[7].p[1] = 0u;

@@ -10,8 +10,9 @@
  * claims pixel-exactness with the hardware**.  What is below is one of
  * three things, and each rule says which:
  *
- *   [HW]  documented NDS hardware behaviour: the near-plane clip, the
- *         perspective divide, the 256x192 viewport, POLYGON_ATTR's
+ *   [HW]  documented NDS hardware behaviour: the near- and conditional
+ *         far-plane clips, the perspective divide, the 256x192 viewport,
+ *         POLYGON_ATTR's
  *         culling bits and its 5-bit alpha, TEXIMAGE_PARAM's repeat,
  *         flip and clamp wrapping, and the modulate and decal texture
  *         blend formulas, which are defined on 6-bit colour channels and
@@ -166,11 +167,10 @@ static void clip_lerp(ClipV *o, const ClipV *a, const ClipV *b, s64 num,
  */
 #define WMIN 16   /* 1/256 in fx32: small, but never a divide by zero */
 
-/* The distance of a vertex inside plane `plane` (>= 0 is inside).  0 is
+/* The distance of a vertex inside plane `plane` (>= 0 is inside): 0 is
  * the w floor, 1 the near plane, 2 and 3 the left and right, 4 and 5 the
- * bottom and top.  [HW] the hardware clips a polygon to the view volume,
- * so a vertex far outside never reaches the divide; [AP] the far plane is
- * left to the depth clamp. */
+ * bottom and top, and 6 the far plane. The far plane is handled according
+ * to POLYGON_ATTR bit 12 before the perspective divide. */
 static s64 plane_dist(const ClipV *a, int plane)
 {
     switch (plane) {
@@ -179,7 +179,8 @@ static s64 plane_dist(const ClipV *a, int plane)
     case 2:  return (s64)a->x + a->w;
     case 3:  return (s64)a->w - a->x;
     case 4:  return (s64)a->y + a->w;
-    default: return (s64)a->w - a->y;
+    case 5:  return (s64)a->w - a->y;
+    default: return (s64)a->w - a->z;
     }
 }
 
@@ -601,7 +602,7 @@ static void raster_band(G3dTarget *t, const G3dVertex *v, u32 n,
     u32 i, m;
     u32 mode, alpha5;
     s64 area;
-    int front;
+    int front, far_clip;
     s32 ymin, ymax, y;
 
     RSTAT(submitted);
@@ -614,6 +615,7 @@ static void raster_band(G3dTarget *t, const G3dVertex *v, u32 n,
     }
     mode = G3D_ATTR_MODE(attr);
     alpha5 = G3D_ATTR_ALPHA(attr);
+    far_clip = G3D_ATTR_FAR_CLIP(attr) != 0;
     if (alpha5 == 0) {
         /* [HW] alpha 0 is the wireframe mode; this engine does not draw
          * wireframes, and a polygon asking for one is skipped rather
@@ -635,8 +637,16 @@ static void raster_band(G3dTarget *t, const G3dVertex *v, u32 n,
         in[i].s = v[i].s; in[i].t = v[i].t;
         in[i].r = v[i].r; in[i].g = v[i].g; in[i].b = v[i].b;
     }
+    if (!far_clip) {
+        for (i = 0; i < n; i++) {
+            if (plane_dist(&in[i], 6) < 0) {
+                RSTAT(rej_clip);
+                return;
+            }
+        }
+    }
     m = n;
-    for (i = 0; i < 6u; i++) {
+    for (i = 0; i < 6u + (far_clip ? 1u : 0u); i++) {
         ClipV *src = (i & 1u) ? tmp : in;
         ClipV *dst = (i & 1u) ? in : tmp;
 

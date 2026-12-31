@@ -1560,6 +1560,23 @@ static void build_snapshot(u32 d3, u32 cc, u32 cd, const G3dTarget *t,
                                 >> ((i & 1u) * 8u)) & 0x7Fu);
     }
     s->unsupported = 0;
+    for (i = 0; i < g->n_polys; i++) {
+        const G3dPoly *p = &g->polys[i];
+        u32 j;
+
+        if (G3D_ATTR_FAR_CLIP(p->attr) || p->first > g->n_idx
+            || p->count > g->n_idx - p->first) {
+            continue;
+        }
+        for (j = 0; j < p->count; j++) {
+            u32 vi = g->idx[p->first + j];
+
+            if (vi < g->n_verts && (s64)g->verts[vi].z > g->verts[vi].w) {
+                s->unsupported |= G3D_SNAP_FAR_HIDE;
+                break;
+            }
+        }
+    }
     if (d3 & 0x0020u) {
         s->unsupported |= G3D_SNAP_EDGE;
     }
