@@ -709,6 +709,78 @@ done:
     return result;
 }
 
+static int test_polygon_culling(void)
+{
+    G3dTarget target;
+    G3dVertex front[3] = { 0 };
+    G3dVertex back[3] = { 0 };
+    const u32 front_only = 0x001F0080u;
+    const u32 back_only = 0x001F0040u;
+    int result = 1;
+
+    make_depth_triangle(front, FX32_ONE / 4, 255u, 255u, 255u);
+    back[0] = front[0];
+    back[1] = front[2];
+    back[2] = front[1];
+
+    if (g3d_target_init(&target, G3D_SCREEN_W, G3D_SCREEN_H) != 0) {
+        fprintf(stderr, "polygon culling test: could not allocate render target\n");
+        return 1;
+    }
+
+    /* The standard triangle winding is a front face in the GX screen space. */
+    g3d_target_clear(&target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(&target, front, 3u, front_only, 0u, NULL);
+    if (count_drawn_pixels(&target) == 0u) {
+        fprintf(stderr, "polygon culling test: front face was rejected\n");
+        goto done;
+    }
+
+    g3d_target_clear(&target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(&target, front, 3u, back_only, 0u, NULL);
+    if (count_drawn_pixels(&target) != 0u) {
+        fprintf(stderr, "polygon culling test: front face passed back-only mode\n");
+        goto done;
+    }
+
+    /* Reversing the winding turns the same geometry into a back face. */
+    g3d_target_clear(&target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(&target, back, 3u, back_only, 0u, NULL);
+    if (count_drawn_pixels(&target) == 0u) {
+        fprintf(stderr, "polygon culling test: back face was rejected\n");
+        goto done;
+    }
+
+    g3d_target_clear(&target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(&target, back, 3u, front_only, 0u, NULL);
+    if (count_drawn_pixels(&target) != 0u) {
+        fprintf(stderr, "polygon culling test: back face passed front-only mode\n");
+        goto done;
+    }
+
+    /* The port's missing-attribute fallback must stay double-sided and opaque. */
+    g3d_target_clear(&target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(&target, front, 3u, 0u, 0u, NULL);
+    if (count_drawn_pixels(&target) == 0u) {
+        fprintf(stderr, "polygon culling test: default attributes rejected front face\n");
+        goto done;
+    }
+
+    g3d_target_clear(&target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(&target, back, 3u, 0u, 0u, NULL);
+    if (count_drawn_pixels(&target) == 0u) {
+        fprintf(stderr, "polygon culling test: default attributes rejected back face\n");
+        goto done;
+    }
+
+    puts("G3D polygon culling test: PASS");
+    result = 0;
+
+done:
+    g3d_target_free(&target);
+    return result;
+}
+
 static int test_near_plane_clipping(void)
 {
     G3dTarget target;
@@ -849,7 +921,8 @@ int main(void)
     const u8 *frame;
     const u8 clear_rgb[3] = {32u, 65u, 98u};
 
-    if (test_near_plane_clipping() != 0 || test_far_plane_clipping() != 0 ||
+    if (test_polygon_culling() != 0 || test_near_plane_clipping() != 0 ||
+        test_far_plane_clipping() != 0 ||
         test_depth_ordering() != 0 ||
         test_alpha_blending() != 0 || test_translucent_sorting() != 0 ||
         test_raster_division_estimate() != 0) {
