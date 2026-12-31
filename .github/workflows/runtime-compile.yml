@@ -49,11 +49,14 @@ jobs:
       - name: Link and run the synthetic 3D hardware test
         run: |
           gcc -std=gnu11 -O2 -ffunction-sections -fdata-sections \
+            -Iruntime \
             -Ithird_party/eidos/sdk \
             -Ithird_party/eidos/engine/g2d \
             -Ithird_party/eidos/engine/g3d \
             -Ithird_party/eidos/engine/frame \
             tests/test_g3d_hw_smoke.c \
+            runtime/memory.c \
+            runtime/vram.c \
             third_party/eidos/engine/g3d/gx.c \
             third_party/eidos/engine/g3d/hw3d.c \
             third_party/eidos/engine/g3d/light.c \
