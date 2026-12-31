@@ -3,7 +3,7 @@
 Port nativo para PC de Pokémon Platinum por **recompilação estática**: o código
 ARM do cartucho é traduzido para C e compilado para o computador.
 
-> **Ainda incompleto: sem som.** O armazenamento nativo está ligado às rotinas de save, mas a gravação e a reabertura ainda precisam de validação funcional com uma ROM local. A interface de pausa foi reimaginada como um painel de navegação com área de conteúdo e Save Center integrado; menus simples de escolha usam a mesma identidade. Listas roláveis e aplicações maiores ainda estão em migração. O jogo abre em uma janela e o mapa aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com os personagens. Batalhas ainda não foram testadas.
+> **Ainda incompleto: sem som.** O armazenamento nativo está ligado às rotinas de save, mas a gravação e a reabertura ainda precisam de validação funcional com uma ROM local. A interface de pausa foi reimaginada como um painel de navegação com área de conteúdo e Save Center integrado; menus simples de escolha usam a mesma identidade. Listas roláveis já têm observação/renderização nativa; a migração das telas específicas de Bolsa, equipe, batalha e aplicações maiores continua em andamento. O jogo abre em uma janela e o mapa aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com os personagens. Batalhas ainda não foram testadas.
 
 Projeto de fã, sem vínculo com Nintendo, Game Freak, Creatures ou The Pokémon
 Company. Este repositório não contém ROM, arquivos do jogo nem código gerado a
@@ -23,7 +23,7 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Som | falta |
 | Armazenamento nativo | 4 slots manuais + autosave independente; leitura/gravação ligada às rotinas de save do jogo |
 | Save Center | 4 slots manuais, estados/gerações, autosave separado e gerenciamento com exclusão confirmada |
-| Menus nativos | painel de pausa reimaginado, Save Center integrado e diálogos simples redesenhados; lógica original preservada |
+| Menus nativos | painel de pausa, Save Center, diálogos simples e listas roláveis redesenhados; lógica e callbacks originais preservados |
 
 
 ### Modo widescreen, câmera e qualidade gráfica
@@ -38,7 +38,7 @@ O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena h
 
 O modo de duas telas e a resolução 3D nativa continuam sendo as opções de compatibilidade e desempenho. O enquadramento ampliado ainda precisa de validação em mapas com limites próximos: o carregamento de blocos além da área normal do jogo não foi expandido nesta etapa. O painel de pausa foi redesenhado como um centro de navegação com duas áreas: categorias à esquerda e conteúdo contextual à direita. Ao destacar **Save**, o conteúdo apresenta os quatro slots manuais, o slot ativo e o estado separado do autosave. A ação de salvar continua usando o fluxo original do jogo, que persiste no slot ativo; a troca de slot é feita no Save Center de inicialização, antes de carregar os dados em memória.
 
-Os menus simples observados por `Menu_ProcessInput` e `Menu_ProcessInputWithSound` também recebem a nova moldura e o novo destaque de seleção. Listas roláveis (`ListMenu`) e aplicações maiores ainda exigem migração individual.
+Os menus simples observados por `Menu_ProcessInput` e `Menu_ProcessInputWithSound` também recebem a nova moldura e o novo destaque de seleção. A família `ListMenu` agora usa uma camada própria para listas roláveis: respeita janela/tela, posição de rolagem, cursor, cabeçalhos não selecionáveis e textos atuais. As rotinas originais continuam aceitando/cancelando, movendo o cursor e executando callbacks. A integração ainda precisa de validação visual com ROM; Bolsa, equipe, batalha e aplicações maiores continuam exigindo tratamento individual.
 
 ### O que ainda é de mentira
 
