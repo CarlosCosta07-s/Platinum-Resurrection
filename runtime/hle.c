@@ -4,6 +4,7 @@
  */
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "host.h"
 #include "hw3d.h"
 
@@ -120,6 +121,60 @@ static void return_zero(Cpu *s) { ret(s, 0); }
 static void return_one(Cpu *s) { ret(s, 1); }
 
 static unsigned busy;           /* trabalho (em desvios) desde o último VBlank */
+
+/*
+ * Relógio. No DS o ARM7 lê o chip de hora e avisa por um callback; aqui a hora
+ * é a do computador. PLAT_TIME=segundos (Unix) fixa o relógio para testes.
+ */
+#define CALL_DONE 0xFFFF0004u
+static uint32_t call_return;    /* para onde voltar depois do callback */
+
+static const struct tm *now_local(void)
+{
+    const char *fixed = getenv("PLAT_TIME");
+    time_t t = fixed ? (time_t)strtoll(fixed, 0, 10) : time(NULL);
+    static struct tm zero = { .tm_mday = 1, .tm_year = 100 };
+    const struct tm *tm = localtime(&t);
+    return tm ? tm : &zero;
+}
+
+static void put_date(uint32_t at, const struct tm *t)      /* RTCDate */
+{
+    mem_w32(at, (uint32_t)t->tm_year % 100u);
+    mem_w32(at + 4, (uint32_t)t->tm_mon + 1);
+    mem_w32(at + 8, (uint32_t)t->tm_mday);
+    mem_w32(at + 12, (uint32_t)t->tm_wday);
+}
+
+static void put_time(uint32_t at, const struct tm *t)      /* RTCTime */
+{
+    mem_w32(at, (uint32_t)t->tm_hour);
+    mem_w32(at + 4, (uint32_t)t->tm_min);
+    mem_w32(at + 8, (uint32_t)(t->tm_sec > 59 ? 59 : t->tm_sec));
+}
+
+/* chama callback(resultado, arg) e devolve RTC_RESULT_SUCCESS ao chamador */
+static void rtc_answer(Cpu *s, uint32_t callback, uint32_t arg)
+{
+    if (!callback) { ret(s, 0); return; }
+    call_return = s->r[14];
+    s->r[0] = 0;
+    s->r[1] = arg;
+    s->r[14] = CALL_DONE;
+    s->thumb = callback & 1;
+    s->pc = callback & ~1u;
+}
+
+static void rtc_date_time(Cpu *s)   /* (date, time, callback, arg) */
+{
+    const struct tm *t = now_local();
+    put_date(s->r[0], t);
+    put_time(s->r[1], t);
+    rtc_answer(s, s->r[2], s->r[3]);
+}
+
+static void rtc_date(Cpu *s) { put_date(s->r[0], now_local()); rtc_answer(s, s->r[1], s->r[2]); }
+static void rtc_time(Cpu *s) { put_time(s->r[0], now_local()); rtc_answer(s, s->r[1], s->r[2]); }
 
 /* CARDi_ReadRom(dma, origem, destino, tamanho, callback, arg, assíncrono) */
 static void card_read_rom(Cpu *s)
@@ -322,6 +377,9 @@ static struct { const char *name; void (*fn)(Cpu *); uint32_t addr; } hooks[] = 
     { "TP_GetCalibratedPoint", tp_calibrated_point, 0 },
     { "CARDi_Request", return_one, 0 },       /* chip de save (ARM7): ainda vazio */
     { "OS_Halt", os_halt, 0 },
+    { "RTC_GetDateTimeAsync", rtc_date_time, 0 },
+    { "RTC_GetDateAsync", rtc_date, 0 },
+    { "RTC_GetTimeAsync", rtc_time, 0 },
     { "MI_SendGXCommandAsync", send_gx_command, 0 },
     { "PM_GetBackLight", return_zero, 0 },
     { "PM_SetBackLight", return_zero, 0 },
@@ -343,6 +401,12 @@ void hle_init(void)
 int hle_dispatch(Cpu *s)
 {
     if (s->pc == IRQ_RETURN) { irq_return(s); return 1; }
+    if (s->pc == CALL_DONE) {
+        s->r[0] = 0;
+        s->thumb = call_return & 1;
+        s->pc = call_return & ~1u;
+        return 1;
+    }
     if (++busy >= VBLANK_EVERY && preempt(s)) return 1;
     if (s->pc == start_overlay) overlay_started(s->r[0]);
     for (size_t i = 0; i < sizeof hooks / sizeof hooks[0]; i++)
