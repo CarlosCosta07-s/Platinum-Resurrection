@@ -12,6 +12,7 @@
 #include "quality.h"
 #include "ui.h"
 #include "save_store.h"
+#include "save_compat.h"
 #include "prof.h"
 
 #define TRACE 16
@@ -141,7 +142,17 @@ static int save_store_init_host(void)
         SDL_free(preference_path);
         return 0;
     }
-    printf("[save] armazenamento nativo preparado em: %s\n", directory);
+    SaveCompatResult compat_result = save_compat_init_from_environment();
+    if (compat_result != SAVE_COMPAT_OK) {
+        fprintf(stderr, "[save] não foi possível carregar o slot manual: erro %d. "
+                        "Verifique PLAT_SAVE_SLOT e os arquivos .prsave.\n",
+                (int)compat_result);
+        SDL_free(preference_path);
+        return 0;
+    }
+    printf("[save] slot manual %u preparado em: %s\n",
+           save_compat_active_slot(), directory);
+
     SDL_free(preference_path);
     return 1;
 }

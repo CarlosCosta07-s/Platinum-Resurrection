@@ -6,6 +6,7 @@
 #include <string.h>
 #include <time.h>
 #include "host.h"
+#include "save_compat.h"
 #include "hw3d.h"
 
 unsigned long hle_frames;
@@ -119,6 +120,13 @@ static void os_load_context(Cpu *s)
 /* O ARM7 não é executado: seu lado do aperto de mãos é dado como feito. */
 static void return_zero(Cpu *s) { ret(s, 0); }
 static void return_one(Cpu *s) { ret(s, 1); }
+
+
+/* O jogo usa estas três rotinas para o armazenamento. O formato dos dados
+ * continua sendo o de Platinum; a persistência passa a ser feita pelo host. */
+static void save_card_backup_type(Cpu *s) { ret(s, save_compat_card_backup_type()); }
+static void save_card_load(Cpu *s) { ret(s, save_compat_card_load(s->r[0], s->r[1], s->r[2])); }
+static void save_card_save(Cpu *s) { ret(s, save_compat_card_save(s->r[0], s->r[1], s->r[2])); }
 
 static unsigned busy;           /* trabalho (em desvios) desde o último VBlank */
 
@@ -375,7 +383,10 @@ static struct { const char *name; void (*fn)(Cpu *); uint32_t addr; } hooks[] = 
     { "TP_RequestSamplingAsync", return_zero, 0 },
     { "TP_WaitRawResult", tp_wait_result, 0 },
     { "TP_GetCalibratedPoint", tp_calibrated_point, 0 },
-    { "CARDi_Request", return_one, 0 },       /* chip de save (ARM7): ainda vazio */
+    { "SaveData_CardBackupType", save_card_backup_type, 0 },
+    { "SaveData_CardLoad", save_card_load, 0 },
+    { "SaveData_CardSave", save_card_save, 0 },
+    { "CARDi_Request", return_one, 0 },       /* fallback de baixo nível; Platinum usa os adaptadores acima */
     { "OS_Halt", os_halt, 0 },
     { "RTC_GetDateTimeAsync", rtc_date_time, 0 },
     { "RTC_GetDateAsync", rtc_date, 0 },

@@ -65,7 +65,9 @@ A primeira etapa do armazenamento próprio está implementada em `runtime/save_s
 - Leitura com validação e recuperação automática a partir do backup quando o arquivo principal está ausente ou corrompido.
 - Pasta de dados do aplicativo por padrão, com `PLAT_SAVE_DIR` para indicar uma pasta alternativa.
 
-**Limite desta etapa:** o armazenamento ainda não está conectado às rotinas de save recompiladas de Pokémon Platinum. O formato de dados interno esperado pelo jogo, os pontos exatos de leitura/gravação e a política de autosave serão tratados antes de ativar saves no jogo. Nenhuma decisão sobre quando fazer autosave foi tomada.
+A ponte de compatibilidade também está conectada às três rotinas globais do jogo `SaveData_CardBackupType`, `SaveData_CardLoad` e `SaveData_CardSave`. Ela mantém um espelho de 512 KiB (128 setores de 4 KiB) e persiste esse conteúdo no slot manual selecionado. O formato lógico, os blocos e as verificações internas de Pokémon Platinum permanecem intactos; o port não simula o chip Flash nem o protocolo SPI.
+
+**Limites desta etapa:** a seleção do slot é temporariamente feita por `PLAT_SAVE_SLOT=1..4` (padrão 1); ainda falta uma interface própria para escolher slots, mostrar metadados e apagar saves. O slot automático está reservado e isolado, mas nenhuma rotina o grava. A política e os momentos do autosave continuam em aberto. A integração também precisa de validação funcional com ROM local em execução real.
 
 ## Sobre o Eidos como base
 
