@@ -55,6 +55,18 @@ A integração usa `g3d_hw_set_scale` e `g2d_hw_render_dsmem_scaled`, que mantê
 
 A implementação específica dos menus de uma tela e das receitas de cena de Pokémon Platinum permanece uma trilha separada; a prioridade deste plano é renderização, câmera, desempenho, controles e estabilidade do port.
 
+## Sistema de save nativo
+
+A primeira etapa do armazenamento próprio está implementada em `runtime/save_store.c`:
+
+- Quatro arquivos independentes para saves manuais e um quinto arquivo exclusivo para autosave.
+- Contêiner binário `PRSV` versionado, com identificação do slot, tamanho do payload, geração e CRC32 do cabeçalho e dos dados.
+- Gravação por arquivo temporário, sincronização em disco e substituição atômica; a cópia anterior é preservada como backup.
+- Leitura com validação e recuperação automática a partir do backup quando o arquivo principal está ausente ou corrompido.
+- Pasta de dados do aplicativo por padrão, com `PLAT_SAVE_DIR` para indicar uma pasta alternativa.
+
+**Limite desta etapa:** o armazenamento ainda não está conectado às rotinas de save recompiladas de Pokémon Platinum. O formato de dados interno esperado pelo jogo, os pontos exatos de leitura/gravação e a política de autosave serão tratados antes de ativar saves no jogo. Nenhuma decisão sobre quando fazer autosave foi tomada.
+
 ## Sobre o Eidos como base
 
 O Eidos é a referência arquitetural para apresentação unificada, mas seus endereços e receitas de Pokémon Black/White não podem ser reutilizados como se fossem os de Platinum. O port já incorpora o compositor 2D e o motor GX de software, incluindo APIs genéricas de escala interna e ajuste do clip matrix. As integrações específicas de Platinum devem continuar sendo fundamentadas na decompilação [pret/pokeplatinum](https://github.com/pret/pokeplatinum).

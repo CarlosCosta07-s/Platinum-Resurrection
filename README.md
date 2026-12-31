@@ -3,7 +3,7 @@
 Port nativo para PC de Pokémon Platinum por **recompilação estática**: o código
 ARM do cartucho é traduzido para C e compilado para o computador.
 
-> **Ainda incompleto: sem som nem save.** O jogo abre em uma janela e o mapa
+> **Ainda incompleto: sem som e sem save funcional dentro do jogo.** A primeira camada de armazenamento nativo já foi criada, mas a integração com os dados de Pokémon Platinum ainda está pendente. O jogo abre em uma janela e o mapa
 > aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com
 > os personagens. Feche o jogo e o progresso se perde. Batalhas ainda não foram
 > testadas.
@@ -23,7 +23,8 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Imagem 2D (compositor do eidos) | pronto |
 | Janela, teclado, mouse e controle (Windows e Linux) | pronto |
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
-| Som, save | falta |
+| Som | falta |
+| Armazenamento nativo | base versionada para 4 slots manuais + autosave; integração com os dados do jogo pendente |
 
 
 ### Modo widescreen, câmera e qualidade gráfica
@@ -110,6 +111,8 @@ python3 tests/test_diff.py --extract extract
 python3 tools/check_3d_assets.py sua_rom.nds
 cc -std=c11 -Wall -Wextra -Werror -Iruntime runtime/ui.c tests/test_ui.c -o test_ui
 ./test_ui
+cc -std=gnu11 -Wall -Wextra -Werror -Iruntime runtime/save_store.c tests/test_save_store.c -o test_save_store
+./test_save_store
 cc -std=gnu11 -Wall -Wextra -Werror -Iruntime -Ithird_party/eidos/sdk -Ithird_party/eidos/engine/g3d runtime/quality.c runtime/camera.c tests/test_runtime_options.c -o test_runtime_options
 ./test_runtime_options
 ```
@@ -128,7 +131,7 @@ limita os desvios); `PLAT_SHOTS=pasta` e `PLAT_EVERY=n` gravam as telas em PNG;
 `PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro;
 `PLAT_LAYOUT=single` inicia no modo de uma tela; `PLAT_3D_SCALE=2` inicia com
 3D em 2x; `PLAT_CAMERA=wide|relaxed|close` escolhe o enquadramento inicial;
-`PLAT_FILTER=linear` inicia com filtragem suave; `PLAT_TRACE=1` lista as
+`PLAT_FILTER=linear` inicia com filtragem suave; `PLAT_SAVE_DIR=pasta` substitui a pasta padrão dos saves; `PLAT_TRACE=1` lista as
 funções executadas; `PLAT_FPS=1` mostra a velocidade.
 
 Para medir as fases do runtime, use `PLAT_PROFILE=1`. O programa mostra, a cada
@@ -149,6 +152,7 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `recompiler/` tradutor ARM/Thumb para C
 - `runtime/` CPU, despachante, memória e integração do hardware 3D
 - `runtime/ui.c`, `runtime/ui.h` composição widescreen e painel flutuante
+- `runtime/save_store.c`, `runtime/save_store.h` armazenamento versionado, slots independentes, integridade CRC32 e recuperação por backup
 - `runtime/camera.c`, `runtime/quality.c`, `runtime/profiler.c` câmera, escala 3D e medição de fases
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos
 - `tests/` comparação com Unicorn, teste sintético do 3D e testes do compositor/câmera

@@ -11,6 +11,7 @@
 #include "camera.h"
 #include "quality.h"
 #include "ui.h"
+#include "save_store.h"
 #include "prof.h"
 
 #define TRACE 16
@@ -123,6 +124,28 @@ static void profiler_init(int headless)
     eidos_prof_enable(profiler_interval());
 }
 
+
+static int save_store_init_host(void)
+{
+    const char *override = getenv("PLAT_SAVE_DIR");
+    char *preference_path = NULL;
+    const char *directory = override;
+
+    if (!directory || !directory[0]) {
+        preference_path = SDL_GetPrefPath("Platinum Resurrection", "Platinum Resurrection");
+        directory = preference_path;
+    }
+    if (!directory || save_store_init(directory) != SAVE_STORE_OK) {
+        fprintf(stderr, "[save] não foi possível preparar a pasta de saves: %s\n",
+                directory ? directory : SDL_GetError());
+        SDL_free(preference_path);
+        return 0;
+    }
+    printf("[save] armazenamento nativo preparado em: %s\n", directory);
+    SDL_free(preference_path);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     static Cpu cpu;
@@ -138,6 +161,10 @@ int main(int argc, char **argv)
     if (!find_rom(rom_arg) || !mem_init()) {
         fail(headless, "ROM não encontrada ou não suportada.\n\nArraste a ROM de Pokemon Platinum "
                        "(USA Rev 1) sobre o programa, ou coloque-a ao lado dele com o nome platinum.nds.");
+        return 2;
+    }
+    if (!save_store_init_host()) {
+        fail(headless, "Não foi possível inicializar o armazenamento de saves.");
         return 2;
     }
     g3d_hw_reset();                /* FIFO, registradores e rasterizador 3D */

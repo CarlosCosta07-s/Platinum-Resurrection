@@ -65,6 +65,12 @@ jobs:
             third_party/eidos/engine/g3d/texture.c \
             -Wl,--gc-sections -lm -o build/g3d-hw-smoke
           ./build/g3d-hw-smoke
+      - name: Compile and run native save-store tests
+        run: |
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror \
+            -Iruntime runtime/save_store.c tests/test_save_store.c \
+            -o build/test-save-store
+          ./build/test-save-store
       - name: Compile and run project-owned camera and quality tests
         run: |
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror \
