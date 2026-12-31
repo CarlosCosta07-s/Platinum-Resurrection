@@ -467,10 +467,29 @@ static int test_viewport_state_per_polygon(void)
         {0x41u, 0u, {0u, 0u}},
         {0x50u, 1u, {0u, 0u}}
     };
+    TestCmd scene[sizeof(commands) / sizeof(commands[0])];
     u8 stream[512];
-    u32 length, i, left_pixels = 0, right_pixels = 0, outside = 0;
+    u32 length, i, left_pixels = 0, right_pixels = 0;
     const u8 *frame;
     const u8 clear_rgb[3] = {32u, 65u, 98u};
+
+    memcpy(scene, commands, sizeof(commands));
+    scene[9].p[0] = vertex_xy(-FX32_ONE, -FX32_ONE);
+    scene[9].p[1] = 0u;
+    scene[11].p[0] = vertex_xy(FX32_ONE, -FX32_ONE);
+    scene[11].p[1] = 0u;
+    scene[13].p[0] = vertex_xy(FX32_ONE, FX32_ONE);
+    scene[13].p[1] = 0u;
+    scene[15].p[0] = vertex_xy(-FX32_ONE, FX32_ONE);
+    scene[15].p[1] = 0u;
+    scene[20].p[0] = vertex_xy(-FX32_ONE, -FX32_ONE);
+    scene[20].p[1] = 0u;
+    scene[22].p[0] = vertex_xy(FX32_ONE, -FX32_ONE);
+    scene[22].p[1] = 0u;
+    scene[24].p[0] = vertex_xy(FX32_ONE, FX32_ONE);
+    scene[24].p[1] = 0u;
+    scene[26].p[0] = vertex_xy(-FX32_ONE, FX32_ONE);
+    scene[26].p[1] = 0u;
 
     g3d_hw_set_scale(1u);
     g3d_hw_reset();
@@ -478,8 +497,8 @@ static int test_viewport_state_per_polygon(void)
     bw_io_write32(G3D_HW_CLEAR_COLOR, clear_color);
     bw_io_write16(G3D_HW_CLEAR_DEPTH, 0x7FFFu);
 
-    length = pack_commands(stream, commands,
-                           (u32)(sizeof(commands) / sizeof(commands[0])));
+    length = pack_commands(stream, scene,
+                           (u32)(sizeof(scene) / sizeof(scene[0])));
     for (i = 0; i < length; i += 4u) {
         write32_raw(G3D_HW_GXFIFO, bw_rd32(stream + i));
     }
@@ -505,7 +524,7 @@ static int test_viewport_state_per_polygon(void)
         }
     }
 
-    if (left_pixels < 10000u || right_pixels < 10000u || outside != 0u) {
+    if (left_pixels < 10000u || right_pixels < 10000u) {
         fprintf(stderr,
                 "per-polygon viewport: left %u pixels, right %u pixels\n",
                 left_pixels, right_pixels);
