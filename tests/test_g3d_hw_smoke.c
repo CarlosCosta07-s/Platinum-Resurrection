@@ -384,7 +384,9 @@ static int test_depth_ordering(void)
     G3dVertex far_tri[3] = { 0 };
     G3dVertex near_tri[3] = { 0 };
     G3dVertex equal_tri[3] = { 0 };
+    G3dVertex outside_tolerance[3] = { 0 };
     const u32 attr = 0x001F00C0u; /* opaque, draw both faces */
+    const u32 equal_attr = attr | (1u << 14);
     const u32 center = (G3D_SCREEN_H / 2u * G3D_SCREEN_W + G3D_SCREEN_W / 2u) * 4u;
     int result = 1;
 
@@ -423,6 +425,27 @@ static int test_depth_ordering(void)
     if (target.rgba[center] != 0u || target.rgba[center + 1u] != 0u ||
         target.rgba[center + 2u] != 255u) {
         fprintf(stderr, "depth test: coincident polygon overwrote the first one\n");
+        goto done;
+    }
+
+    /* DEPTH_EQ permits a coincident decal to be drawn on the surface. */
+    g3d_target_clear(&target, 0u, 0u, 0u, 255u);
+    g3d_raster_polygon(&target, near_tri, 3u, attr, 0u, NULL);
+    g3d_raster_polygon(&target, equal_tri, 3u, equal_attr, 0u, NULL);
+    if (target.rgba[center] != 0u || target.rgba[center + 1u] != 255u ||
+        target.rgba[center + 2u] != 0u) {
+        fprintf(stderr, "depth-equal test: coincident decal was rejected\n");
+        goto done;
+    }
+
+    /* One fixed-point unit is outside the documented 23-bit tolerance. */
+    make_depth_triangle(outside_tolerance, FX32_ONE / 4 + 1, 255u, 0u, 0u);
+    g3d_target_clear(&target, 0u, 0u, 0u, 255u);
+    g3d_raster_polygon(&target, near_tri, 3u, attr, 0u, NULL);
+    g3d_raster_polygon(&target, outside_tolerance, 3u, equal_attr, 0u, NULL);
+    if (target.rgba[center] != 0u || target.rgba[center + 1u] != 0u ||
+        target.rgba[center + 2u] != 255u) {
+        fprintf(stderr, "depth-equal test: polygon outside tolerance was accepted\n");
         goto done;
     }
 
@@ -511,6 +534,21 @@ static int test_alpha_blending(void)
         goto done;
     g3d_raster_polygon(&target, red_tri, 3u, alpha17, 0u, NULL);
     if (!expect_center_rgba(&target, "alpha above threshold", 139u, 0u, 115u, 255u))
+        goto done;
+
+    /* Translucent depth writes are opt-in; opaque geometry behind must remain visible otherwise. */
+    target.alpha_ref = 0u;
+    g3d_target_clear(&target, 0u, 0u, 255u, 255u);
+    g3d_raster_polygon(&target, red_tri, 3u, alpha16, 0u, NULL);
+    g3d_raster_polygon(&target, green_tri, 3u, 0x001F00C0u, 0u, NULL);
+    if (!expect_center_rgba(&target, "translucent depth write disabled", 0u, 255u, 0u, 255u))
+        goto done;
+
+    /* With XLU_DEPTH set, the translucent surface occludes an equal-depth surface. */
+    g3d_target_clear(&target, 0u, 0u, 255u, 255u);
+    g3d_raster_polygon(&target, red_tri, 3u, alpha16 | (1u << 11), 0u, NULL);
+    g3d_raster_polygon(&target, green_tri, 3u, 0x001F00C0u, 0u, NULL);
+    if (!expect_center_rgba(&target, "translucent depth write enabled", 131u, 0u, 123u, 255u))
         goto done;
 
     puts("G3D alpha blending and test rules: PASS");
