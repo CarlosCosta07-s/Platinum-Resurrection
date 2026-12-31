@@ -75,13 +75,15 @@ def main():
     (ROOT / out / "rt").mkdir()
 
     cflags, libs = sdl_flags(args)
-    inc = ["-Iruntime", f"-I{EIDOS / 'sdk'}", f"-I{EIDOS / 'engine' / 'g2d'}", f"-I{EIDOS / 'engine' / 'frame'}"]
+    inc = ["-Iruntime", f"-I{EIDOS / 'sdk'}", f"-I{EIDOS / 'engine' / 'g2d'}", f"-I{EIDOS / 'engine' / 'g3d'}", f"-I{EIDOS / 'engine' / 'frame'}"]
     jobs, game, rt = [], [], []
     for name in (ROOT / "generated" / "files.txt").read_text().split():
         obj = out / "game" / (name[:-2] + ".o")
         game.append(obj)
         jobs.append([cc, "-std=gnu11", "-O1", "-Iruntime", "-c", f"generated/{name}", "-o", obj])
-    sources = sorted((ROOT / "runtime").glob("*.c")) + sorted((EIDOS / "engine" / "g2d").glob("*.c"))
+    g3d = EIDOS / "engine" / "g3d"
+    g3d_sources = [g3d / name for name in ("gx.c", "hw3d.c", "light.c", "mtx.c", "raster.c", "texture.c")]
+    sources = sorted((ROOT / "runtime").glob("*.c")) + sorted((EIDOS / "engine" / "g2d").glob("*.c")) + g3d_sources
     for src in sources:
         obj = out / "rt" / (src.parent.name + "_" + src.stem + ".o")
         rt.append(obj)
