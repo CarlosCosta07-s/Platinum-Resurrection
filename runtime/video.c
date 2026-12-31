@@ -156,6 +156,8 @@ void video_frame(unsigned long frame)
     plat_native_menu_render(bottom, width, height, scale);
     plat_native_menu_render_standard(top, width, height, scale, 0);
     plat_native_menu_render_standard(bottom, width, height, scale, 1);
+    plat_native_menu_render_list(top, width, height, scale, 0);
+    plat_native_menu_render_list(bottom, width, height, scale, 1);
 
     if (shot) {
         char path[1024];
