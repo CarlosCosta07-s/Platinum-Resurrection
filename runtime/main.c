@@ -231,6 +231,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "[ui] símbolo StartMenu_Main ausente; substituição do menu de pausa desativada.\n");
     if (!sym_addr("Menu_ProcessInput") && !sym_addr("Menu_ProcessInputWithSound"))
         fprintf(stderr, "[ui] símbolos Menu_ProcessInput ausentes; menus simples permanecem na apresentação original.\n");
+    if (!sym_addr("ListMenu_ProcessInput"))
+        fprintf(stderr, "[ui] símbolo ListMenu_ProcessInput ausente; listas roláveis permanecem na apresentação original.\\n");
     verbose = getenv("PLAT_TRACE") != NULL;
     tracing = 1;
     setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
