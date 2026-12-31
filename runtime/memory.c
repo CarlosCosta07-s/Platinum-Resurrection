@@ -3,11 +3,29 @@
 #include <string.h>
 #include "dsmem.h"
 #include "host.h"
+#include "hw3d.h"
 
 static uint8_t main_ram[0x400000], itcm[0x8000], dtcm[0x4000], wram[0x8000];
 static uint8_t io[0x2000], pal[0x800], oam[0x800], sink[8];
 static uint32_t dtcm_base = 0x027E0000u, vcount;
 static uint32_t cp15_dtcm = 0x027E000Au;
+
+typedef struct {
+    uint32_t lo, hi;
+    BwIoAccessHook fn;
+} IoAccessEntry;
+
+static IoAccessEntry io_access[4];
+static unsigned io_access_count;
+
+static void io_access_notify(uint32_t addr, int sync)
+{
+    for (unsigned i = 0; i < io_access_count; i++) {
+        IoAccessEntry *entry = &io_access[i];
+        if (sync || (addr >= entry->lo && addr < entry->hi))
+            entry->fn(sync ? 0u : addr, sync);
+    }
+}
 
 uint32_t mem_dtcm_base(void) { return dtcm_base; }
 
@@ -82,7 +100,15 @@ static void dma_start(unsigned ch)
     int ds = cnt >> 21 & 3, ss = cnt >> 23 & 3;
     if (!n) n = 0x200000;
     for (uint32_t i = 0; i < n; i++) {
-        put(dst & ~(size - 1), get(src & ~(size - 1), size), size);
+        uint32_t dst_addr = dst & ~(size - 1);
+        uint32_t value = get(src & ~(size - 1), size);
+        if (size == 4 && dst_addr >= 0x04000400u && dst_addr < 0x04000440u) {
+            g3d_hw_fifo_write(value);
+        } else if (size == 4 && dst_addr >= 0x04000440u && dst_addr < 0x04000600u) {
+            g3d_hw_port_write(dst_addr, value);
+        } else {
+            put(dst_addr, value, size);
+        }
         dst += ds == 1 ? -size : ds == 2 ? 0 : size;
         src += ss == 1 ? -size : ss == 2 ? 0 : size;
     }
@@ -106,12 +132,36 @@ static void io_write(uint32_t a, uint32_t v, unsigned n)
         dma_start((a - 0x040000B0u) / 12);
 }
 
-uint8_t  mem_r8(uint32_t a)  { return (uint8_t)(a >> 24 == 4 ? io_read(a, 1) : get(a, 1)); }
-uint16_t mem_r16(uint32_t a) { return (uint16_t)(a >> 24 == 4 ? io_read(a, 2) : get(a, 2)); }
-uint32_t mem_r32(uint32_t a) { return a >> 24 == 4 ? io_read(a, 4) : get(a, 4); }
-void mem_w8(uint32_t a, uint8_t v)   { if (a >> 24 == 4) io_write(a, v, 1); else put(a, v, 1); }
-void mem_w16(uint32_t a, uint16_t v) { if (a >> 24 == 4) io_write(a, v, 2); else put(a, v, 2); }
-void mem_w32(uint32_t a, uint32_t v) { if (a >> 24 == 4) io_write(a, v, 4); else put(a, v, 4); }
+uint8_t mem_r8(uint32_t a)
+{
+    if (a >> 24 == 4) { io_access_notify(a, 0); return (uint8_t)io_read(a, 1); }
+    return (uint8_t)get(a, 1);
+}
+uint16_t mem_r16(uint32_t a)
+{
+    if (a >> 24 == 4) { io_access_notify(a, 0); return (uint16_t)io_read(a, 2); }
+    return (uint16_t)get(a, 2);
+}
+uint32_t mem_r32(uint32_t a)
+{
+    if (a >> 24 == 4) { io_access_notify(a, 0); return io_read(a, 4); }
+    return get(a, 4);
+}
+void mem_w8(uint32_t a, uint8_t v)
+{
+    if (a >> 24 == 4) { io_access_notify(a, 0); io_write(a, v, 1); }
+    else put(a, v, 1);
+}
+void mem_w16(uint32_t a, uint16_t v)
+{
+    if (a >> 24 == 4) { io_access_notify(a, 0); io_write(a, v, 2); }
+    else put(a, v, 2);
+}
+void mem_w32(uint32_t a, uint32_t v)
+{
+    if (a >> 24 == 4) { io_access_notify(a, 0); io_write(a, v, 4); }
+    else put(a, v, 4);
+}
 
 uint32_t rt_mrc(Cpu *s, uint32_t insn)
 {
@@ -148,15 +198,65 @@ int mem_init(void)
 const uint8_t *mem_io(void) { return io; }
 
 volatile u8 *bw_io(u32 a) { return io + (a & (sizeof io - 1)); }
-u32  bw_io_read32(u32 a) { return get(a, 4); }
+u16 bw_io_read16(u32 a) { return (u16)get(a, 2); }
+u32 bw_io_read32(u32 a) { return get(a, 4); }
+void bw_io_write16(u32 a, u16 v) { put(a, v, 2); }
 void bw_io_write32(u32 a, u32 v) { put(a, v, 4); }
+
+void bw_io_access_hook(u32 lo, u32 hi, BwIoAccessHook fn)
+{
+    if (fn == NULL || lo >= hi) return;
+    for (unsigned i = 0; i < io_access_count; i++) {
+        if (io_access[i].lo == lo && io_access[i].hi == hi) {
+            io_access[i].fn = fn;
+            return;
+        }
+        if (lo < io_access[i].hi && io_access[i].lo < hi) return;
+    }
+    if (io_access_count < sizeof io_access / sizeof io_access[0]) {
+        io_access[io_access_count++] = (IoAccessEntry){lo, hi, fn};
+    }
+}
+
+void bw_io_sync(void) { io_access_notify(0, 1); }
 
 void *bw_ds_try_ptr(u32 a)
 {
     switch (a >> 24) {
+    case 0x00: case 0x01: return itcm + (a & (sizeof itcm - 1));
+    case 0x02: return main_ram + (a & (sizeof main_ram - 1));
+    case 0x03: return wram + (a & (sizeof wram - 1));
+    case 0x04:
+        return (a & 0xFFFFFFu) + 4u <= sizeof io ? io + (a & 0xFFFFFFu) : NULL;
     case 0x05: return pal + (a & (sizeof pal - 1));
     case 0x06: return vram_ptr(a);
     case 0x07: return oam + (a & (sizeof oam - 1));
     default:   return NULL;
     }
+}
+
+void *bw_ds_ptr(u32 a)
+{
+    if (a >> 24 == 4) io_access_notify(a, 0);
+    return at(a, 4);
+}
+
+u32 bw_ds_addr_of(const void *host)
+{
+    uintptr_t p = (uintptr_t)host;
+    uintptr_t base;
+
+    base = (uintptr_t)io;
+    if (p >= base && p - base < sizeof io) return 0x04000000u + (u32)(p - base);
+    base = (uintptr_t)main_ram;
+    if (p >= base && p - base < sizeof main_ram) return 0x02000000u + (u32)(p - base);
+    base = (uintptr_t)itcm;
+    if (p >= base && p - base < sizeof itcm) return (u32)(p - base);
+    base = (uintptr_t)wram;
+    if (p >= base && p - base < sizeof wram) return 0x03000000u + (u32)(p - base);
+    base = (uintptr_t)pal;
+    if (p >= base && p - base < sizeof pal) return 0x05000000u + (u32)(p - base);
+    base = (uintptr_t)oam;
+    if (p >= base && p - base < sizeof oam) return 0x07000000u + (u32)(p - base);
+    return 0;
 }
