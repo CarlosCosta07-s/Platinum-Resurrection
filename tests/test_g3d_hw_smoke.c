@@ -836,18 +836,26 @@ static int test_translucent_sorting(void)
     u32 indices[12] = { 0u, 1u, 2u, 3u, 4u, 5u,
                         6u, 7u, 8u, 9u, 10u, 11u };
     const G3dPoly original[6] = {
-        { .count = 0u, .attr = 0x001F00C0u, .tag = 0xA0u },
-        { .first = 0u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA1u },
-        { .count = 0u, .attr = 0x001F00C0u, .tag = 0xA2u },
-        { .first = 3u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA3u },
-        { .first = 6u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA4u },
-        { .first = 9u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA5u }
+        { .count = 0u, .attr = 0x001F00C0u, .tag = 0xA0u, .viewport = 0xBFFF0000u },
+        { .first = 0u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA1u, .viewport = 0xBF7F0000u },
+        { .count = 0u, .attr = 0x001F00C0u, .tag = 0xA2u, .viewport = 0xBFFF0080u },
+        { .first = 3u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA3u, .viewport = 0x5F7F0000u },
+        { .first = 6u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA4u, .viewport = 0x5FBF0080u },
+        { .first = 9u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA5u, .viewport = 0xBFFF6000u }
     };
     const u32 automatic_order[6] = {
         0xA0u, 0xA2u, 0xA3u, 0xA4u, 0xA5u, 0xA1u
     };
     const u32 manual_order[6] = {
         0xA0u, 0xA2u, 0xA1u, 0xA3u, 0xA4u, 0xA5u
+    };
+    const u32 automatic_viewports[6] = {
+        0xBFFF0000u, 0xBFFF0080u, 0x5F7F0000u,
+        0x5FBF0080u, 0xBFFF6000u, 0xBF7F0000u
+    };
+    const u32 manual_viewports[6] = {
+        0xBFFF0000u, 0xBFFF0080u, 0xBF7F0000u,
+        0x5F7F0000u, 0x5FBF0080u, 0xBFFF6000u
     };
     G3dPoly polygons[6];
     G3dGeom geom = {
@@ -877,10 +885,12 @@ static int test_translucent_sorting(void)
     memcpy(polygons, original, sizeof(original));
     g3d_geom_sort(&geom, 0);
     for (u32 i = 0; i < 6u; i++) {
-        if (polygons[i].tag != automatic_order[i]) {
+        if (polygons[i].tag != automatic_order[i] ||
+            polygons[i].viewport != automatic_viewports[i]) {
             fprintf(stderr,
-                    "automatic translucent sort: index %u expected tag %#x, got %#x\n",
-                    i, automatic_order[i], polygons[i].tag);
+                    "automatic translucent sort: index %u tag %#x/%#x viewport %#x/%#x\n",
+                    i, automatic_order[i], polygons[i].tag,
+                    automatic_viewports[i], polygons[i].viewport);
             return 1;
         }
     }
@@ -888,10 +898,12 @@ static int test_translucent_sorting(void)
     memcpy(polygons, original, sizeof(original));
     g3d_geom_sort(&geom, 1);
     for (u32 i = 0; i < 6u; i++) {
-        if (polygons[i].tag != manual_order[i]) {
+        if (polygons[i].tag != manual_order[i] ||
+            polygons[i].viewport != manual_viewports[i]) {
             fprintf(stderr,
-                    "manual translucent sort: index %u expected tag %#x, got %#x\n",
-                    i, manual_order[i], polygons[i].tag);
+                    "manual translucent sort: index %u tag %#x/%#x viewport %#x/%#x\n",
+                    i, manual_order[i], polygons[i].tag,
+                    manual_viewports[i], polygons[i].viewport);
             return 1;
         }
     }
