@@ -583,7 +583,8 @@ void plat_native_menu_render(uint8_t *rgba, unsigned width, unsigned height,
         option_count && cursor_position < option_count ? option_ids[cursor_position] : 0u;
     int list_y = 52;
 
-    if (!rgba || scale < 1 || scale > 2 || !plat_native_menu_is_active() ||
+    if (!rgba || scale < 1 || scale > 2 ||
+        !(visible && frame_number - last_seen_frame <= 1u) ||
         width != DS_WIDTH * scale || height != DS_HEIGHT * scale) return;
 
     fill_rect(rgba, width, height, scale, 0, 0, 256, 192, navy);

@@ -71,6 +71,7 @@ int main(void)
     uint8_t framebuffer[256u * 192u * 4u] = {0};
     uint8_t framebuffer_2x[512u * 384u * 4u] = {0};
     uint8_t generic_top[256u * 192u * 4u] = {0};
+    uint8_t generic_pause[256u * 192u * 4u] = {0};
     uint8_t generic_top_2x[512u * 384u * 4u] = {0};
     uint8_t generic_bottom[256u * 192u * 4u] = {0};
     unsigned count = 0, cursor = 0;
@@ -163,6 +164,9 @@ int main(void)
 
     plat_native_menu_observe(process_entry, basic_menu);
     assert(plat_native_menu_is_active());
+    /* Diálogo genérico ativo não deve abrir o dashboard de pausa por engano. */
+    plat_native_menu_render(generic_pause, 256u, 192u, 1u);
+    assert(generic_pause[((size_t)0u * 256u + 0u) * 4u + 3u] == 0u);
     plat_native_menu_render_standard(generic_top, 256u, 192u, 1u, 0);
     plat_native_menu_render_standard(generic_bottom, 256u, 192u, 1u, 1);
     assert(generic_top[((size_t)24u * 256u + 16u) * 4u + 3u] == 255u);
