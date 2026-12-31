@@ -69,9 +69,9 @@ A ponte de compatibilidade também está conectada às três rotinas globais do 
 
 **Limites desta etapa:** a seleção do slot é temporariamente feita por `PLAT_SAVE_SLOT=1..4` (padrão 1); ainda falta uma interface própria para escolher slots, mostrar metadados e apagar saves. O slot automático está reservado e isolado, mas nenhuma rotina o grava. A política e os momentos do autosave continuam em aberto. A integração também precisa de validação funcional com ROM local em execução real.
 
-## Menu nativo de seleção de saves
+## Save Center
 
-O runtime agora abre um menu próprio antes da execução do jogo. Ele apresenta os quatro slots manuais com seus estados (vazio, dados salvos, backup recuperável, corrompido, incompatível ou erro de leitura), permite navegar por teclado, controle ou mouse e só então inicializa a memória de save do slot escolhido. O autosave aparece em uma área separada e somente informativa. O menu não muda de slot durante a sessão.
+O runtime abre o **Save Center**, parte da mesma linguagem visual da nova interface. A tela apresenta os quatro slots manuais, status e geração, além do autosave em uma área separada. A aba Continue seleciona o slot de inicialização. A aba Manage (Tab) permite apagar slots manuais, sempre com confirmação explícita; o autosave não é apagado por essa tela. A troca do slot ativo acontece antes do boot, pois substituir os dados de save de uma partida já carregada exige reinicializar o estado do jogo.
 
 ## Menus nativos e tela única
 
@@ -82,9 +82,9 @@ A implementação começou pelo menu de pausa e agora também cobre menus simple
 - A renderização nativa redesenha a janela e os textos na tela correspondente, usando as coordenadas e dimensões da `Window`; a lista não é estática nem depende de nomes de opções codificados.
 - A camada visual não recebe entrada, não altera o cursor em memória e não dispara callbacks: navegação, confirmação, cancelamento e ações continuam no código recompilado original.
 - A camada é renderizada tanto no layout DS quanto no modo de tela única. Neste último, o painel da tela inferior cresce temporariamente quando qualquer uma dessas famílias está ativa; o mundo continua visível ao fundo.
-- A janela nativa usa fundo azul-claro, contorno azul-acinzentado, texto azul-escuro e destaque dourado, mantendo a linguagem visual de Pokémon Platinum. O seletor de saves no boot recebeu a mesma paleta.
+- O menu de pausa foi reimaginado como um painel integral de navegação: lista de categorias à esquerda e área de conteúdo contextual à direita, com cartões, ícones próprios, hierarquia de informação e referências de azul/platinum e dourado.\n- Ao destacar Save, a área de conteúdo abre um Save Center com os quatro slots, o slot ativo e o estado do autosave separado. O comando A ainda encaminha para o fluxo de gravação original do jogo, que salva no slot ativo.\n- Menus simples de escolha/confirmacão também adotam a moldura e o destaque da nova identidade, preservando textos, cursor e callback originais.
 
-**Limites da etapa:** `ListMenu` (listas roláveis), diálogos de texto, menus específicos de batalha, bolsa, equipe e aplicações ainda não são substituídos de forma abrangente. Eles exigem contratos e estruturas próprias e serão migrados individualmente; não devem ser confundidos com os menus simples `Menu`.
+**Limites da etapa:** `ListMenu` (listas roláveis), menus específicos de batalha, bolsa, equipe e aplicações maiores ainda exigem migração individual. A aparência de todos os menus ainda não foi validada em execução real com ROM; a CI cobre estruturas e renderização sintéticas. A troca de slot durante a sessão não é oferecida: o slot ativo é selecionado no Save Center antes do boot, e o autosave continua reservado sem política de gravação definida.
 
 ## Sobre o Eidos como base
 

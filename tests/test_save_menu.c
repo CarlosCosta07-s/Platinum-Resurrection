@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "save_menu.h"
 #include "save_store.h"
+#include "save_compat.h"
 
 #include <SDL.h>
 #include <stdio.h>
@@ -31,6 +32,8 @@ int main(void)
     char directory[] = "/tmp/platinum-save-menu-XXXXXX";
     SDL_Surface *surface;
     SDL_Renderer *renderer;
+    uint8_t *payload;
+    SaveStoreInfo info;
     unsigned selected = 1;
 
     CHECK(setenv("SDL_VIDEODRIVER", "dummy", 1) == 0);
@@ -57,9 +60,25 @@ int main(void)
     CHECK(push_key(SDLK_ESCAPE));
     CHECK(save_menu_run(renderer, 2, &selected) == 0);
 
+    payload = malloc(SAVE_COMPAT_FLASH_SIZE);
+    CHECK(payload != NULL);
+    memset(payload, 0x5A, SAVE_COMPAT_FLASH_SIZE);
+    CHECK(save_store_write(SAVE_STORE_SLOT_1, payload,
+                           SAVE_COMPAT_FLASH_SIZE) == SAVE_STORE_OK);
+    free(payload);
+
+    /* O modo de gerenciamento apaga somente após uma segunda confirmação. */
+    CHECK(push_key(SDLK_TAB));
+    CHECK(push_key(SDLK_DELETE));
+    CHECK(push_key(SDLK_RETURN));
+    CHECK(push_key(SDLK_TAB));
+    CHECK(push_key(SDLK_ESCAPE));
+    CHECK(save_menu_run(renderer, 1, &selected) == 0);
+    CHECK(save_store_get_info(SAVE_STORE_SLOT_1, &info) == SAVE_STORE_EMPTY);
+
     SDL_DestroyRenderer(renderer);
     SDL_FreeSurface(surface);
     SDL_Quit();
-    puts("Native save menu navigation tests: PASS");
+    puts("Native save center navigation and management tests: PASS");
     return 0;
 }

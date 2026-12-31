@@ -3,7 +3,7 @@
 Port nativo para PC de Pokémon Platinum por **recompilação estática**: o código
 ARM do cartucho é traduzido para C e compilado para o computador.
 
-> **Ainda incompleto: sem som.** O armazenamento nativo está ligado às rotinas de save, mas a gravação e a reabertura ainda precisam de validação funcional com uma ROM local. O menu de pausa e menus simples baseados em `Menu` já recebem uma camada visual nativa; listas roláveis, diálogos e aplicações maiores serão migrados por etapas. O jogo abre em uma janela e o mapa aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com os personagens. Batalhas ainda não foram testadas.
+> **Ainda incompleto: sem som.** O armazenamento nativo está ligado às rotinas de save, mas a gravação e a reabertura ainda precisam de validação funcional com uma ROM local. A interface de pausa foi reimaginada como um painel de navegação com área de conteúdo e Save Center integrado; menus simples de escolha usam a mesma identidade. Listas roláveis e aplicações maiores ainda estão em migração. O jogo abre em uma janela e o mapa aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com os personagens. Batalhas ainda não foram testadas.
 
 Projeto de fã, sem vínculo com Nintendo, Game Freak, Creatures ou The Pokémon
 Company. Este repositório não contém ROM, arquivos do jogo nem código gerado a
@@ -22,13 +22,13 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
 | Som | falta |
 | Armazenamento nativo | 4 slots manuais + autosave independente; leitura/gravação ligada às rotinas de save do jogo |
-| Menu nativo de saves | seletor de slot no início, estados de cada slot e status do autosave separado |
-| Menus nativos | pausa e menus simples de escolha; conteúdo/cursor lidos da memória do jogo, sem substituir a lógica original |
+| Save Center | 4 slots manuais, estados/gerações, autosave separado e gerenciamento com exclusão confirmada |
+| Menus nativos | painel de pausa reimaginado, Save Center integrado e diálogos simples redesenhados; lógica original preservada |
 
 
 ### Modo widescreen, câmera e qualidade gráfica
 
-O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena horizontalmente a 16:9. O mundo ocupa a janela panorâmica inteira, sem esticar personagens ou depender de uma cópia desfocada para completar as laterais. A tela inferior continua em um painel flutuante com toque convertido para as coordenadas DS. Quando o menu de pausa ou um menu simples está ativo, esse painel aumenta para dar mais espaço à interface e continua mostrando o mundo do jogo ao fundo.
+O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena horizontalmente a 16:9. O mundo ocupa a janela panorâmica inteira, sem esticar personagens ou depender de uma cópia desfocada para completar as laterais. A tela inferior continua em um painel flutuante com toque convertido para as coordenadas DS. Quando o painel de pausa ou um diálogo simples está ativo, esse painel aumenta para dar mais espaço à nova interface e continua mostrando o mundo do jogo ao fundo.
 
 - **F10:** alterna entre o layout DS e o widescreen.
 - **F9:** alterna entre três enquadramentos widescreen: padrão, mais aberto e mais aproximado.
@@ -36,7 +36,7 @@ O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena h
 - **F8:** alterna entre filtragem de pixels nítida (nearest) e suave (linear).
 - **Controle:** suporte SDL GameController para direcional, analógico esquerdo, botões, Start/Back e ombros.
 
-O modo de duas telas e a resolução 3D nativa continuam sendo as opções de compatibilidade e desempenho. O enquadramento ampliado ainda precisa de validação em mapas com limites próximos: o carregamento de blocos além da área normal do jogo não foi expandido nesta etapa. A camada de menus também observa `Menu_ProcessInput` e `Menu_ProcessInputWithSound`: ela lê a janela, as linhas/colunas, a lista de textos e o cursor das estruturas `Menu` e `StringList` do jogo. A camada redesenha a apresentação, mas não trata entrada nem executa ações. Listas roláveis (`ListMenu`), diálogos de texto e aplicações maiores ainda serão migrados gradualmente.
+O modo de duas telas e a resolução 3D nativa continuam sendo as opções de compatibilidade e desempenho. O enquadramento ampliado ainda precisa de validação em mapas com limites próximos: o carregamento de blocos além da área normal do jogo não foi expandido nesta etapa. O painel de pausa foi redesenhado como um centro de navegação com duas áreas: categorias à esquerda e conteúdo contextual à direita. Ao destacar **Save**, o conteúdo apresenta os quatro slots manuais, o slot ativo e o estado separado do autosave. A ação de salvar continua usando o fluxo original do jogo, que persiste no slot ativo; a troca de slot é feita no Save Center de inicialização, antes de carregar os dados em memória.\n\nOs menus simples observados por `Menu_ProcessInput` e `Menu_ProcessInputWithSound` também recebem a nova moldura e o novo destaque de seleção. Listas roláveis (`ListMenu`) e aplicações maiores ainda exigem migração individual.
 
 ### O que ainda é de mentira
 
@@ -130,7 +130,7 @@ limita os desvios); `PLAT_SHOTS=pasta` e `PLAT_EVERY=n` gravam as telas em PNG;
 `PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro;
 `PLAT_LAYOUT=single` inicia no modo de uma tela; o painel inferior cresce enquanto o menu de pausa está aberto; `PLAT_3D_SCALE=2` inicia com
 3D em 2x; `PLAT_CAMERA=wide|relaxed|close` escolhe o enquadramento inicial;
-`PLAT_FILTER=linear` inicia com filtragem suave; `PLAT_SAVE_DIR=pasta` substitui a pasta padrão dos saves; `PLAT_SAVE_SLOT=1..4` define o slot inicialmente selecionado no menu de saves (padrão: 1); `PLAT_TRACE=1` lista as
+`PLAT_FILTER=linear` inicia com filtragem suave; `PLAT_SAVE_DIR=pasta` substitui a pasta padrão dos saves; `PLAT_SAVE_SLOT=1..4` define o slot inicialmente selecionado no Save Center (padrão: 1); `PLAT_TRACE=1` lista as
 funções executadas; `PLAT_FPS=1` mostra a velocidade.
 
 Para medir as fases do runtime, use `PLAT_PROFILE=1`. O programa mostra, a cada
@@ -151,9 +151,9 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `recompiler/` tradutor ARM/Thumb para C
 - `runtime/` CPU, despachante, memória e integração do hardware 3D
 - `runtime/ui.c`, `runtime/ui.h` composição widescreen e painel flutuante
-- `runtime/save_store.c`, `runtime/save_store.h` armazenamento versionado, slots independentes, integridade CRC32 e recuperação por backup
+- `runtime/save_store.c`, `runtime/save_store.h` armazenamento versionado, slots independentes, integridade CRC32 e recuperação por backup\n- `runtime/save_menu.c`, `runtime/save_menu.h` Save Center inicial com seleção, gerenciamento e exclusão confirmada de slots manuais
 - `runtime/save_compat.c`, `runtime/save_compat.h` ponte para as rotinas de save do jogo, sem emular o chip Flash do DS
-- `runtime/native_menu.c`, `runtime/native_menu.h` substituição visual do menu de pausa e de menus simples baseada nas estruturas reais do jogo
+- `runtime/native_menu.c`, `runtime/native_menu.h` painel de pausa reimaginado, Save Center contextual e menus simples redesenhados
 - `runtime/camera.c`, `runtime/quality.c`, `runtime/profiler.c` câmera, escala 3D e medição de fases
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos
 - `tests/` comparação com Unicorn, teste sintético do 3D e testes do compositor/câmera

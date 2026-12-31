@@ -5,6 +5,7 @@
 #include "save_menu.h"
 
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "save_store.h"
@@ -13,11 +14,11 @@
 #define MENU_WIDTH 256
 #define MENU_HEIGHT 384
 #define SLOT_COUNT 4
-#define SLOT_X 14
-#define SLOT_W 228
-#define SLOT_H 43
-#define SLOT_GAP 7
-#define SLOT_TOP 100
+#define SLOT_X 12
+#define SLOT_W 232
+#define SLOT_H 47
+#define SLOT_GAP 5
+#define SLOT_TOP 88
 
 typedef enum {
     MENU_SLOT_EMPTY,
@@ -33,6 +34,8 @@ typedef struct {
     const char *label;
     SDL_Color color;
     int selectable;
+    int can_delete;
+    uint64_t generation;
 } MenuSlotView;
 
 static const uint8_t *font_glyph(char ch)
@@ -124,6 +127,8 @@ static MenuSlotView query_slot(SaveStoreSlot slot)
     MenuSlotView view;
 
     view.selectable = 0;
+    view.can_delete = 0;
+    view.generation = 0;
     view.state = MENU_SLOT_ERROR;
     view.label = "ERRO DE LEITURA";
     view.color = (SDL_Color){235, 115, 105, 255};
@@ -135,21 +140,28 @@ static MenuSlotView query_slot(SaveStoreSlot slot)
         view.selectable = 1;
     } else if (result == SAVE_STORE_OK) {
         if (info.payload_size != SAVE_COMPAT_FLASH_SIZE) {
+            view.can_delete = 1;
+            view.generation = info.generation;
             view.state = MENU_SLOT_INCOMPATIBLE;
             view.label = "FORMATO INCOMPATIVEL";
             view.color = (SDL_Color){235, 155, 90, 255};
         } else if (info.recovered_from_backup) {
+            view.can_delete = 1;
+            view.generation = info.generation;
             view.state = MENU_SLOT_RECOVERABLE;
             view.label = "BACKUP DE RECUPERACAO";
             view.color = (SDL_Color){245, 196, 92, 255};
             view.selectable = 1;
         } else {
+            view.can_delete = 1;
+            view.generation = info.generation;
             view.state = MENU_SLOT_READY;
             view.label = "DADOS SALVOS";
             view.color = (SDL_Color){123, 208, 160, 255};
             view.selectable = 1;
         }
     } else if (result == SAVE_STORE_CORRUPT) {
+        view.can_delete = 1;
         view.state = MENU_SLOT_CORRUPT;
         view.label = "DADOS CORROMPIDOS";
         view.color = (SDL_Color){235, 105, 105, 255};
@@ -175,70 +187,108 @@ static void draw_slot(SDL_Renderer *renderer, unsigned index, int selected,
     int y = SLOT_TOP + (int)index * (SLOT_H + SLOT_GAP);
     SDL_Color background = selected
         ? (SDL_Color){249, 245, 229, 255}
-        : (SDL_Color){222, 234, 241, 255};
+        : (SDL_Color){226, 237, 244, 255};
     SDL_Color border = selected
-        ? (SDL_Color){184, 139, 57, 255}
-        : (SDL_Color){108, 145, 166, 255};
-    SDL_Color heading = selected
-        ? (SDL_Color){29, 57, 77, 255}
-        : (SDL_Color){49, 78, 98, 255};
+        ? (SDL_Color){192, 150, 76, 255}
+        : (SDL_Color){123, 157, 178, 255};
+    SDL_Color heading = {29, 57, 77, 255};
+    char generation[24];
 
     fill_rect(renderer, SLOT_X, y, SLOT_W, SLOT_H, background);
-    fill_rect(renderer, SLOT_X, y, SLOT_W, 1, border);
-    fill_rect(renderer, SLOT_X, y + SLOT_H - 1, SLOT_W, 1, border);
-    fill_rect(renderer, SLOT_X, y, 1, SLOT_H, border);
-    fill_rect(renderer, SLOT_X + SLOT_W - 1, y, 1, SLOT_H, border);
+    fill_rect(renderer, SLOT_X, y, SLOT_W, 2, border);
+    fill_rect(renderer, SLOT_X, y + SLOT_H - 2, SLOT_W, 2, border);
+    fill_rect(renderer, SLOT_X, y, 2, SLOT_H, border);
+    fill_rect(renderer, SLOT_X + SLOT_W - 2, y, 2, SLOT_H, border);
+    fill_rect(renderer, SLOT_X + 8, y + 8, 26, 26,
+              selected ? (SDL_Color){72, 116, 145, 255}
+                       : (SDL_Color){120, 158, 180, 255});
+    draw_text(renderer, SLOT_X + 13, y + 15,
+              index == 0 ? "1" : index == 1 ? "2" : index == 2 ? "3" : "4",
+              2, (SDL_Color){245, 248, 249, 255});
 
-    if (selected) {
-        draw_text(renderer, SLOT_X + 9, y + 10, ">", 1,
-                  (SDL_Color){177, 130, 48, 255});
-        draw_text(renderer, SLOT_X + 23, y + 7,
-                  index == 0 ? "SLOT 1" : index == 1 ? "SLOT 2" :
-                  index == 2 ? "SLOT 3" : "SLOT 4", 1, heading);
-    } else {
-        draw_text(renderer, SLOT_X + 12, y + 7,
-                  index == 0 ? "SLOT 1" : index == 1 ? "SLOT 2" :
-                  index == 2 ? "SLOT 3" : "SLOT 4", 1, heading);
+    draw_text(renderer, SLOT_X + 43, y + 7,
+              index == 0 ? "MANUAL SLOT 01" : index == 1 ? "MANUAL SLOT 02" :
+              index == 2 ? "MANUAL SLOT 03" : "MANUAL SLOT 04", 1, heading);
+    draw_text(renderer, SLOT_X + 43, y + 25, view->label, 1, view->color);
+    if (view->generation) {
+        snprintf(generation, sizeof generation, "GEN %06lu",
+                 (unsigned long)(view->generation % 1000000u));
+        draw_text(renderer, SLOT_X + 161, y + 25, generation, 1,
+                  (SDL_Color){83, 108, 126, 255});
     }
-    draw_text(renderer, SLOT_X + 12, y + 25, view->label, 1, view->color);
+    if (selected) {
+        draw_text(renderer, SLOT_X + SLOT_W - 18, y + 8, ">", 1,
+                  (SDL_Color){174, 127, 48, 255});
+    }
 }
 
 static void draw_menu(SDL_Renderer *renderer, const MenuSlotView views[SLOT_COUNT],
-                      const char *autosave, unsigned selected,
-                      const char *message)
+                      const char *autosave, unsigned selected, int manage_mode,
+                      int confirm_delete, const char *message)
 {
-    SDL_Color white = {29, 56, 76, 255};
-    SDL_Color muted = {72, 99, 117, 255};
-    SDL_Color accent = {85, 131, 158, 255};
-    SDL_Color gold = {177, 130, 48, 255};
+    SDL_Color white = {233, 242, 247, 255};
+    SDL_Color muted = {80, 107, 126, 255};
+    SDL_Color gold = {194, 154, 76, 255};
+    SDL_Color dark = {22, 47, 67, 255};
 
     fill_rect(renderer, 0, 0, MENU_WIDTH, MENU_HEIGHT,
-              (SDL_Color){111, 151, 177, 255});
-    fill_rect(renderer, 6, 5, 244, 374, (SDL_Color){37, 76, 103, 255});
-    fill_rect(renderer, 8, 7, 240, 370, (SDL_Color){230, 239, 244, 255});
-    fill_rect(renderer, 10, 9, 236, 366, (SDL_Color){210, 226, 235, 255});
-    fill_rect(renderer, 12, 11, 232, 72, (SDL_Color){238, 244, 247, 255});
-    fill_rect(renderer, 12, 11, 232, 1, gold);
-    draw_centered(renderer, 18, "PLATINUM", 2, white);
-    draw_centered(renderer, 37, "RESURRECTION", 1, accent);
-    draw_centered(renderer, 70, "SELECAO DE SAVE", 1, muted);
+              (SDL_Color){17, 40, 59, 255});
+    fill_rect(renderer, 4, 4, 248, 376, (SDL_Color){46, 82, 106, 255});
+    fill_rect(renderer, 7, 7, 242, 370, (SDL_Color){232, 240, 245, 255});
+    fill_rect(renderer, 10, 10, 236, 364, (SDL_Color){215, 230, 239, 255});
+
+    /* Cabeçalho, marca e navegação de nível superior. */
+    fill_rect(renderer, 12, 12, 232, 65, dark);
+    fill_rect(renderer, 12, 12, 232, 2, gold);
+    draw_centered(renderer, 20, "PLATINUM", 2, white);
+    draw_centered(renderer, 39, "RESURRECTION", 1, (SDL_Color){143, 183, 205, 255});
+    draw_text(renderer, 22, 57, "SAVE CENTER", 1, gold);
+
+    fill_rect(renderer, 132, 55, 104, 17,
+              manage_mode ? (SDL_Color){72, 111, 137, 255}
+                          : (SDL_Color){239, 244, 247, 255});
+    draw_text(renderer, 139, 60, manage_mode ? "MANAGE" : "CONTINUE", 1,
+              manage_mode ? white : (SDL_Color){34, 64, 83, 255});
 
     for (unsigned i = 0; i < SLOT_COUNT; i++)
         draw_slot(renderer, i, i == selected, &views[i]);
 
-    fill_rect(renderer, 14, 304, 228, 34, (SDL_Color){224, 235, 241, 255});
-    fill_rect(renderer, 14, 304, 228, 1, gold);
-    draw_text(renderer, 23, 311, "AUTOSAVE", 1, gold);
-    draw_text(renderer, 103, 311, autosave, 1, muted);
+    fill_rect(renderer, 12, 303, 232, 35, (SDL_Color){228, 238, 244, 255});
+    fill_rect(renderer, 12, 303, 232, 1, gold);
+    draw_text(renderer, 21, 311, "AUTOSAVE", 1, gold);
+    draw_text(renderer, 91, 311, autosave, 1, muted);
+    draw_text(renderer, 21, 325, "SEPARATE FROM MANUAL SLOTS", 1, muted);
 
-    if (message && message[0]) {
-        draw_centered(renderer, 344, message, 1,
-                      (SDL_Color){151, 57, 48, 255});
+    if (confirm_delete) {
+        fill_rect(renderer, 25, 142, 206, 92, (SDL_Color){24, 51, 72, 255});
+        fill_rect(renderer, 28, 145, 200, 86, (SDL_Color){238, 243, 246, 255});
+        fill_rect(renderer, 28, 145, 200, 2, gold);
+        draw_centered(renderer, 157, "DELETE MANUAL SLOT?", 1,
+                      (SDL_Color){36, 63, 82, 255});
+        draw_centered(renderer, 174,
+                       selected == 0 ? "SLOT 01" : selected == 1 ? "SLOT 02" :
+                       selected == 2 ? "SLOT 03" : "SLOT 04",
+                       2, gold);
+        draw_centered(renderer, 204, "ENTER / A: CONFIRM", 1, muted);
+        draw_centered(renderer, 217, "ESC / B: CANCEL", 1, muted);
     } else {
-        draw_centered(renderer, 345, "SETAS / W S: NAVEGAR", 1, muted);
+        if (message && message[0]) {
+            draw_centered(renderer, 345, message, 1,
+                          (SDL_Color){154, 62, 53, 255});
+        } else if (manage_mode) {
+            draw_centered(renderer, 345, "DEL / X: DELETE SELECTED SLOT", 1, muted);
+        } else {
+            draw_centered(renderer, 345, "ARROWS / W S: SELECT SLOT", 1, muted);
+        }
+        if (manage_mode) {
+            draw_centered(renderer, 359, "TAB: BACK TO CONTINUE", 1,
+                          (SDL_Color){35, 67, 87, 255});
+        } else {
+            draw_centered(renderer, 359, "ENTER / A: LOAD SELECTED SLOT", 1,
+                          (SDL_Color){35, 67, 87, 255});
+        }
+        draw_centered(renderer, 373, "ESC / B: EXIT", 1, muted);
     }
-    draw_centered(renderer, 359, "ENTER / A: CONTINUAR", 1, white);
-    draw_centered(renderer, 373, "ESC / B: SAIR", 1, muted);
     SDL_RenderPresent(renderer);
 }
 
@@ -253,8 +303,9 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
     MenuSlotView views[SLOT_COUNT];
     const char *auto_status;
     unsigned selected;
-    int running = 1;
-    char message[40] = "";
+    int manage_mode = 0;
+    int confirm_delete = 0;
+    char message[48] = "";
 
     if (!renderer || !selected_slot || initial_slot < 1 || initial_slot > SLOT_COUNT)
         return 0;
@@ -264,9 +315,10 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
     auto_status = autosave_status();
     selected = initial_slot - 1u;
 
-    while (running) {
+    for (;;) {
         SDL_Event event;
-        draw_menu(renderer, views, auto_status, selected, message);
+        draw_menu(renderer, views, auto_status, selected,
+                  manage_mode, confirm_delete, message);
         if (message[0]) message[0] = '\0';
 
         while (SDL_PollEvent(&event)) {
@@ -275,6 +327,27 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
                 return 0;
             case SDL_KEYDOWN:
                 if (event.key.repeat) break;
+                if (confirm_delete) {
+                    SDL_Keycode key = event.key.keysym.sym;
+                    if (key == SDLK_RETURN || key == SDLK_KP_ENTER ||
+                        key == SDLK_y || key == SDLK_SPACE) {
+                        SaveStoreResult result =
+                            save_store_delete((SaveStoreSlot)selected);
+                        if (result == SAVE_STORE_OK) {
+                            views[selected] = query_slot((SaveStoreSlot)selected);
+                            snprintf(message, sizeof message, "SLOT EXCLUIDO");
+                        } else {
+                            snprintf(message, sizeof message, "FALHA AO EXCLUIR");
+                        }
+                        confirm_delete = 0;
+                    } else if (key == SDLK_ESCAPE || key == SDLK_n ||
+                               key == SDLK_BACKSPACE) {
+                        confirm_delete = 0;
+                        snprintf(message, sizeof message, "EXCLUSAO CANCELADA");
+                    }
+                    break;
+                }
+
                 switch (event.key.keysym.sym) {
                 case SDLK_UP: case SDLK_w:
                     selected = move_selection(selected, -1);
@@ -285,20 +358,62 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
                 case SDLK_1: case SDLK_2: case SDLK_3: case SDLK_4:
                     selected = (unsigned)(event.key.keysym.sym - SDLK_1);
                     break;
+                case SDLK_TAB:
+                    manage_mode = !manage_mode;
+                    snprintf(message, sizeof message,
+                             manage_mode ? "GERENCIAMENTO DE SLOTS" : "CONTINUAR JOGO");
+                    break;
+                case SDLK_DELETE: case SDLK_d:
+                    if (!manage_mode) {
+                        snprintf(message, sizeof message, "ABRA GERENCIAR PARA APAGAR");
+                    } else if (views[selected].can_delete) {
+                        confirm_delete = 1;
+                    } else {
+                        snprintf(message, sizeof message, "SLOT SEM DADOS APAGAVEIS");
+                    }
+                    break;
                 case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SPACE:
-                    if (views[selected].selectable) {
+                    if (manage_mode) {
+                        if (views[selected].can_delete) confirm_delete = 1;
+                        else snprintf(message, sizeof message, "SLOT SEM DADOS APAGAVEIS");
+                    } else if (views[selected].selectable) {
                         *selected_slot = selected + 1u;
                         return 1;
+                    } else {
+                        snprintf(message, sizeof message, "SLOT INDISPONIVEL");
                     }
-                    snprintf(message, sizeof message, "SLOT INDISPONIVEL");
                     break;
                 case SDLK_ESCAPE:
-                    return 0;
+                    if (manage_mode) {
+                        manage_mode = 0;
+                        snprintf(message, sizeof message, "VOLTANDO A CONTINUAR");
+                    } else {
+                        return 0;
+                    }
+                    break;
                 default:
                     break;
                 }
                 break;
             case SDL_CONTROLLERBUTTONDOWN:
+                if (confirm_delete) {
+                    if (event.cbutton.button == SDL_CONTROLLER_BUTTON_A ||
+                        event.cbutton.button == SDL_CONTROLLER_BUTTON_Y) {
+                        SaveStoreResult result =
+                            save_store_delete((SaveStoreSlot)selected);
+                        if (result == SAVE_STORE_OK) {
+                            views[selected] = query_slot((SaveStoreSlot)selected);
+                            snprintf(message, sizeof message, "SLOT EXCLUIDO");
+                        } else {
+                            snprintf(message, sizeof message, "FALHA AO EXCLUIR");
+                        }
+                        confirm_delete = 0;
+                    } else if (event.cbutton.button == SDL_CONTROLLER_BUTTON_B) {
+                        confirm_delete = 0;
+                        snprintf(message, sizeof message, "EXCLUSAO CANCELADA");
+                    }
+                    break;
+                }
                 switch (event.cbutton.button) {
                 case SDL_CONTROLLER_BUTTON_DPAD_UP:
                     selected = move_selection(selected, -1);
@@ -307,20 +422,33 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
                     selected = move_selection(selected, 1);
                     break;
                 case SDL_CONTROLLER_BUTTON_A:
-                    if (views[selected].selectable) {
+                    if (manage_mode) {
+                        if (views[selected].can_delete) confirm_delete = 1;
+                        else snprintf(message, sizeof message, "SLOT SEM DADOS APAGAVEIS");
+                    } else if (views[selected].selectable) {
                         *selected_slot = selected + 1u;
                         return 1;
+                    } else {
+                        snprintf(message, sizeof message, "SLOT INDISPONIVEL");
                     }
-                    snprintf(message, sizeof message, "SLOT INDISPONIVEL");
+                    break;
+                case SDL_CONTROLLER_BUTTON_X:
+                    if (manage_mode && views[selected].can_delete) confirm_delete = 1;
+                    break;
+                case SDL_CONTROLLER_BUTTON_Y:
+                    manage_mode = !manage_mode;
                     break;
                 case SDL_CONTROLLER_BUTTON_B:
-                    return 0;
+                    if (manage_mode) manage_mode = 0;
+                    else return 0;
+                    break;
                 default:
                     break;
                 }
                 break;
             case SDL_MOUSEBUTTONUP:
-                if (event.button.button == SDL_BUTTON_LEFT) {
+                if (!manage_mode && !confirm_delete &&
+                    event.button.button == SDL_BUTTON_LEFT) {
                     int y = event.button.y;
                     if (event.button.x >= SLOT_X && event.button.x < SLOT_X + SLOT_W &&
                         y >= SLOT_TOP && y < SLOT_TOP + SLOT_COUNT * (SLOT_H + SLOT_GAP)) {
@@ -342,5 +470,4 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
         }
         SDL_Delay(16);
     }
-    return 0;
 }
