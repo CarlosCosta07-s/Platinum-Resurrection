@@ -157,6 +157,7 @@ void g3d_gx_init(G3dGx *gx, G3dGeom *out)
     gx->cr = gx->cg = gx->cb = 255;
     gx->poly_attr = 0;
     gx->poly_attr_pending = 0;
+    gx->viewport = G3D_VIEWPORT_FULL;
     gx->begin_mode = G3D_PRIM_TRIANGLES;
 }
 
@@ -219,6 +220,7 @@ static void add_poly(G3dGx *gx, const u32 *vi, u32 n)
     p->teximage = gx->teximage;
     p->pltt_base = gx->pltt_base;
     p->tag = gx->tag;
+    p->viewport = gx->viewport;
     for (i = 0; i < n; i++) {
         g->idx[g->n_idx++] = vi[i];
     }
@@ -437,6 +439,9 @@ void g3d_gx_exec(G3dGx *gx, u32 op, const u32 *par)
     case 0x2B:  /* PLTT_BASE */
         gx->pltt_base = par[0];
         break;
+    case 0x60:  /* VIEWPORT */
+        gx->viewport = par[0];
+        break;
 
     case 0x40:  /* BEGIN_VTXS */
         /* A batch that never met its END_VTXS emits nothing: the
@@ -460,12 +465,10 @@ void g3d_gx_exec(G3dGx *gx, u32 op, const u32 *par)
         break;
 
     default:
-        /* Lighting, material, viewport, swap-buffers and the box
-         * tests: consumed with the right parameter count so the
-         * stream stays aligned, and otherwise not interpreted.
-         * A static map model's picture does not depend on them,
-         * and inventing lighting the game has not been shown to
-         * enable would be a guess. */
+        /* Lighting, material, swap-buffers and the box tests: consumed
+         * with the right parameter count so the stream stays aligned.
+         * Viewport state is captured above and applied after clip-space
+         * clipping by the rasterizer. */
         break;
     }
 }

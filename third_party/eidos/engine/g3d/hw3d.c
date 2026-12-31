@@ -22,7 +22,8 @@
  * is the part this file adds.  What the hardware does that a static display
  * list never needs is done here, around the interpreter:
  *
- *   SWAP_BUFFERS, VIEWPORT, BOX_TEST, POS_TEST, VEC_TEST   here entirely;
+ *   SWAP_BUFFERS, BOX_TEST, POS_TEST, VEC_TEST   here entirely;
+ *       VIEWPORT is held by the GX interpreter and applied after clipping;
  *   MTX_PUSH / MTX_POP in projection mode   the one-bit projection stack
  *       pointer GXSTAT bit 13 reports (mtx.c keeps the saved matrix but not
  *       the bit);
@@ -145,10 +146,8 @@
  * depth and fog flag from slot 3, scrolled), CLEAR_COLOR (colour, alpha,
  * the fog bit and the polygon ID the edge marking compares against),
  * CLEAR_DEPTH (scaled onto the rasteriser's 23-bit depth), SWAP_BUFFERS
- * bit 1 (the w-buffer), VIEWPORT (folded into the clip-space x/y of each
- * vertex emitted under it, so the rasteriser's fixed full-screen transform
- * lands it in the viewport; [AP] a polygon is clipped to the screen, not
- * to the viewport rectangle), and the lighting: DIF_AMB, SPE_EMI,
+ * bit 1 (the w-buffer), VIEWPORT (captured per polygon and applied by the
+ * rasteriser after clipping in the original clip volume), and the lighting: DIF_AMB, SPE_EMI,
  * LIGHT_VECTOR, LIGHT_COLOR and SHININESS feed engine/g3d/light.c, and a
  * NORMAL under a POLYGON_ATTR that enables a light sets the vertex colour
  * to the lighting equation's result (DIF_AMB bit 15 sets it to the
@@ -186,8 +185,6 @@
 #include "prof.h"
 
 #define G3D_HW_SENTINEL 0xFAED5E00u
-
-#define FULL_VIEWPORT 0xBFFF0000u    /* x1 0, y1 0, x2 255, y2 191 */
 
 #define STAT_BOX_RESULT   0x00000002u
 #define STAT_PJ_LEVEL     0x00002000u
@@ -239,8 +236,6 @@ typedef struct Hw3d {
     u32 box_result;
     u32 fifo_irq;             /* GXSTAT bits 30-31 */
 
-    u32 viewport;
-    u32 vtx_adjusted;
     u32 swap_param;
 
     /* the frame */
@@ -409,32 +404,6 @@ static void run_cmd(u32 op, const u32 *par, u32 n)
 {
     (void)n;
     g3d_gx_exec(&g_hw.gx, op & 0xFFu, par);
-}
-
-/* The viewport, folded into clip space so the rasteriser's fixed
- * full-screen mapping lands each vertex where the viewport puts it:
- *     x' = (x * vw + w * (vw + 2 * x1 - 256)) / 256
- *     y' = (y * vh + w * (vh + 2 * y1 - 192)) / 192
- * with y1 counted from the bottom line, as VIEWPORT's is.  Exact identity
- * for the full-screen viewport, which is skipped. */
-static void adjust_viewport(void)
-{
-    G3dGeom *g = &g_hw.geom;
-    u32 vp = g_hw.viewport;
-    s64 x1 = (s64)(vp & 0xFFu), y1 = (s64)((vp >> 8) & 0xFFu);
-    s64 x2 = (s64)((vp >> 16) & 0xFFu), y2 = (s64)((vp >> 24) & 0xFFu);
-    s64 vw = x2 - x1 + 1, vh = y2 - y1 + 1;
-    u32 i;
-
-    if (vp != FULL_VIEWPORT && vw > 0 && vh > 0) {
-        for (i = g_hw.vtx_adjusted; i < g->n_verts; i++) {
-            G3dVertex *v = &g->verts[i];
-            s64 w = v->w;
-            v->x = (fx32)(((s64)v->x * vw + w * (vw + 2 * x1 - 256)) / 256);
-            v->y = (fx32)(((s64)v->y * vh + w * (vh + 2 * y1 - 192)) / 192);
-        }
-    }
-    g_hw.vtx_adjusted = g->n_verts;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1853,7 +1822,7 @@ static void trace_report(const G3dTarget *t, u32 d3)
         }
     }
     fprintf(stderr, "g3d-trace swap %u: DISP3DCNT %04X viewport %08X swap_param %u\n",
-            g_hw.frames, d3, g_hw.viewport, g_hw.swap_param);
+            g_hw.frames, d3, g_hw.gx.viewport, g_hw.swap_param);
     fprintf(stderr, "  words: fifo-stores %u direct-ports %u send/DMA %u extern-write %u\n",
             g_tr.w_fifo, g_tr.w_port, g_tr.w_send, g_tr.w_ext);
     fprintf(stderr, "  commands:");
@@ -1953,7 +1922,6 @@ static void swap_buffers(u32 param)
     g_hw.geom.n_verts = 0;
     g_hw.geom.n_idx = 0;
     g_hw.geom.n_polys = 0;
-    g_hw.vtx_adjusted = 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2124,7 +2092,7 @@ static void exec_cmd(u32 op, const u32 *par)
         swap_buffers(par[0]);
         break;
     case 0x60:      /* VIEWPORT */
-        g_hw.viewport = par[0];
+        run_cmd(op, par, n);
         break;
     case 0x70:      /* BOX_TEST */
         box_test(par);
@@ -2139,7 +2107,6 @@ static void exec_cmd(u32 op, const u32 *par)
         run_cmd(op, par, n);
         break;
     }
-    adjust_viewport();
     if (!g_hw.in_list) {
         publish_stat();
         publish_ram_count();
@@ -2320,7 +2287,6 @@ void g3d_hw_reset(void)
     g_hw.cap_cache = cap;
     g3d_gx_init(&g_hw.gx, &g_hw.geom);
     g3d_light_init(&g_hw.light);
-    g_hw.viewport = FULL_VIEWPORT;
     if (g_hw.front.rgba != NULL) {
         g3d_target_clear(&g_hw.front, 0, 0, 0, 0);
     }

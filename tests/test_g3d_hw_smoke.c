@@ -346,6 +346,87 @@ static int run_textured_quad(void)
 }
 
 
+static int test_viewport_clipping(void)
+{
+    static const u32 clear_color =
+        4u | (8u << 5) | (12u << 10) | (31u << 16);
+    static const u32 polygon_attr = 0x001F00C0u;
+    static const TestCmd commands[] = {
+        {0x10u, 1u, {0u, 0u}},
+        {0x15u, 0u, {0u, 0u}},
+        {0x10u, 1u, {2u, 0u}},
+        {0x15u, 0u, {0u, 0u}},
+        {0x29u, 1u, {polygon_attr, 0u}},
+        {0x20u, 1u, {0x7FFFu, 0u}},
+        {0x60u, 1u, {(143u << 24) | (191u << 16) | (48u << 8) | 64u, 0u}},
+        {0x40u, 1u, {1u, 0u}}, /* quads */
+        {0x23u, 2u, {0u, 0u}},
+        {0x23u, 2u, {0u, 0u}},
+        {0x23u, 2u, {0u, 0u}},
+        {0x23u, 2u, {0u, 0u}},
+        {0x41u, 0u, {0u, 0u}},
+        {0x50u, 1u, {0u, 0u}}
+    };
+    TestCmd scene[sizeof(commands) / sizeof(commands[0])];
+    u8 stream[256];
+    u32 length, i, x, y, inside = 0, outside = 0;
+    const u8 *frame;
+    const u8 clear_rgb[3] = {32u, 65u, 98u};
+
+    memcpy(scene, commands, sizeof(commands));
+    scene[8].p[0] = vertex_xy(-FX32_ONE * 3 / 2, -FX32_ONE * 3 / 2);
+    scene[8].p[1] = 0u;
+    scene[9].p[0] = vertex_xy(FX32_ONE * 3 / 2, -FX32_ONE * 3 / 2);
+    scene[9].p[1] = 0u;
+    scene[10].p[0] = vertex_xy(FX32_ONE * 3 / 2, FX32_ONE * 3 / 2);
+    scene[10].p[1] = 0u;
+    scene[11].p[0] = vertex_xy(-FX32_ONE * 3 / 2, FX32_ONE * 3 / 2);
+    scene[11].p[1] = 0u;
+
+    g3d_hw_set_scale(1u);
+    g3d_hw_reset();
+    bw_io_write16(G3D_HW_DISP3DCNT, 0x0009u);
+    bw_io_write32(G3D_HW_CLEAR_COLOR, clear_color);
+    bw_io_write16(G3D_HW_CLEAR_DEPTH, 0x7FFFu);
+
+    length = pack_commands(stream, scene,
+                           (u32)(sizeof(scene) / sizeof(scene[0])));
+    for (i = 0; i < length; i += 4u)
+        write32_raw(G3D_HW_GXFIFO, bw_rd32(stream + i));
+    g3d_hw_flush();
+
+    frame = g3d_hw_frame();
+    if (frame == NULL || g3d_hw_frame_count() != 1u) {
+        fprintf(stderr, "viewport GX list did not produce a frame\n");
+        return 1;
+    }
+
+    for (y = 0; y < G3D_SCREEN_H; y++) {
+        for (x = 0; x < G3D_SCREEN_W; x++) {
+            const u8 *pixel = frame + (y * G3D_SCREEN_W + x) * 4u;
+            if (pixel[0] == clear_rgb[0] && pixel[1] == clear_rgb[1] &&
+                pixel[2] == clear_rgb[2]) {
+                continue;
+            }
+            if (x >= 64u && x <= 191u && y >= 48u && y <= 143u) {
+                inside++;
+            } else {
+                outside++;
+            }
+        }
+    }
+
+    if (inside < 1000u || outside != 0u) {
+        fprintf(stderr,
+                "viewport clip: %u pixels inside, %u outside viewport\n",
+                inside, outside);
+        return 1;
+    }
+
+    puts("G3D viewport clipping test: PASS");
+    return 0;
+}
+
 static u32 count_drawn_pixels(const G3dTarget *target)
 {
     u32 count = 0;
@@ -1042,5 +1123,8 @@ int main(void)
 
     printf("G3D hardware smoke test: PASS (%u changed pixels, %u frame)\n",
            covered, g3d_hw_frame_count());
+    if (test_viewport_clipping() != 0) {
+        return 1;
+    }
     return run_textured_quad();
 }

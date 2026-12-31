@@ -313,6 +313,8 @@ typedef struct G3dVertex {
     u8   r, g, b;
 } G3dVertex;
 
+#define G3D_VIEWPORT_FULL 0xBFFF0000u
+
 typedef struct G3dPoly {
     u32 first;      /* first index in G3dGeom.idx */
     u32 count;      /* 3 or 4 */
@@ -320,6 +322,7 @@ typedef struct G3dPoly {
     u32 teximage;   /* TEXIMAGE_PARAM in force */
     u32 pltt_base;
     u32 tag;        /* what the game was drawing (G3D_TAG_*), 0: not said */
+    u32 viewport;   /* VIEWPORT in force when the polygon was emitted */
 } G3dPoly;
 
 /* G3dPoly.tag: the field's draw the polygon is from (sdk/field_sun.c).  It
@@ -376,6 +379,7 @@ typedef struct G3dGx {
     u32  poly_attr_pending;   /* POLYGON_ATTR takes effect at BEGIN_VTXS */
     u32  teximage, pltt_base;
     u32  tag;                 /* G3dPoly.tag for the polygons to come */
+    u32  viewport;            /* GX viewport used by polygons to come */
 
     u32  begin_mode;
     int  batch_open;

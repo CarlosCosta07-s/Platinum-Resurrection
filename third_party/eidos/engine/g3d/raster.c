@@ -592,8 +592,8 @@ G3dRasterStats g3d_raster_stats;
 
 /* One polygon, drawn on rows ylo..yhi only. */
 static void raster_band(G3dTarget *t, const G3dVertex *v, u32 n,
-                        u32 attr, u32 teximage, const G3dTexture *tex,
-                        s32 ylo, s32 yhi, int stats)
+                        u32 attr, u32 teximage, u32 viewport,
+                        const G3dTexture *tex, s32 ylo, s32 yhi, int stats)
 {
     /* (in: its first n set from v; tmp and in: clip_plane writes each vertex it keeps or makes whole; sv: its
      * first m set whole below.  Nothing past those is read.) */
@@ -657,7 +657,29 @@ static void raster_band(G3dTarget *t, const G3dVertex *v, u32 n,
         }
     }
 
-    /* [HW] the perspective divide and the viewport transform. */
+    /* VIEWPORT is a post-clip transform.  Clipping the original
+     * clip-space polygon first is essential: applying this transform
+     * before clipping expands the accepted volume for small viewports. */
+    if (viewport != 0u && viewport != G3D_VIEWPORT_FULL) {
+        s64 x1 = (s64)(viewport & 0xFFu);
+        s64 y1 = (s64)((viewport >> 8) & 0xFFu);
+        s64 x2 = (s64)((viewport >> 16) & 0xFFu);
+        s64 y2 = (s64)((viewport >> 24) & 0xFFu);
+        s64 vw = x2 - x1 + 1;
+        s64 vh = y2 - y1 + 1;
+
+        if (vw > 0 && vh > 0) {
+            for (i = 0; i < m; i++) {
+                s64 w = in[i].w;
+                in[i].x = (fx32)(((s64)in[i].x * vw +
+                                  w * (vw + 2 * x1 - 256)) / 256);
+                in[i].y = (fx32)(((s64)in[i].y * vh +
+                                  w * (vh + 2 * y1 - 192)) / 192);
+            }
+        }
+    }
+
+    /* [HW] the perspective divide and the screen transform. */
     for (i = 0; i < m; i++) {
         s64 w = in[i].w;
         s64 hx = (s64)t->width * SUB_ONE / 2;
@@ -965,7 +987,8 @@ static void raster_band(G3dTarget *t, const G3dVertex *v, u32 n,
 void g3d_raster_polygon(G3dTarget *t, const G3dVertex *v, u32 n,
                         u32 attr, u32 teximage, const G3dTexture *tex)
 {
-    raster_band(t, v, n, attr, teximage, tex, 0, (s32)t->height - 1, 1);
+    raster_band(t, v, n, attr, teximage, G3D_VIEWPORT_FULL,
+                tex, 0, (s32)t->height - 1, 1);
 }
 
 /*
@@ -1145,6 +1168,7 @@ static void raster_rows(const BandJob *j, s32 ylo, s32 yhi, int stats)
             v[k] = g->verts[g->idx[poly->first + k]];
         }
         raster_band(j->t, v, poly->count, poly->attr, poly->teximage,
+                    poly->viewport,
                     j->tex != NULL ? j->tex[i]
                     : j->lookup ? j->lookup(j->user, i) : NULL,
                     ylo, yhi, stats);
