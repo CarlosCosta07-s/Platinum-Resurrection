@@ -77,13 +77,14 @@ O runtime agora abre um menu próprio antes da execução do jogo. Ele apresenta
 
 A primeira substituição visual está concentrada no menu de pausa do campo:
 
-- O hook observa a entrada em `StartMenu_Main` e lê a lista de opções, o estado e o cursor atuais da estrutura original.
-- A renderização nativa cobre a janela e os ícones originais na tela inferior, mantendo o fundo do jogo.
-- A lógica de desbloqueios, a navegação, os comandos A/B e os callbacks continuam no código original recompilado. A nova camada não cria uma lista fixa nem chama ações do jogo por conta própria.
-- A camada é renderizada tanto no layout DS quanto no modo de tela única. Neste último, o painel da tela inferior cresce temporariamente durante o menu para preservar a leitura; o mundo da tela superior permanece visível ao fundo.
-- A janela nativa usa fundo azul-claro, contorno duplo em azul acinzentado, texto azul-escuro e destaque dourado, aproximando a linguagem visual do menu DS original. O seletor de saves no boot recebeu a mesma paleta.
+- O hook observa `StartMenu_Main` e lê a lista de opções desbloqueadas, o estado e o cursor da estrutura original.
+- Hooks adicionais em `Menu_ProcessInput` e `Menu_ProcessInputWithSound` reconhecem menus simples `Menu` usados pelo jogo, lendo a `MenuTemplate`, a `StringList`, os textos `String`, a janela e o cursor.
+- A renderização nativa redesenha a janela e os textos na tela correspondente, usando as coordenadas e dimensões da `Window`; a lista não é estática nem depende de nomes de opções codificados.
+- A camada visual não recebe entrada, não altera o cursor em memória e não dispara callbacks: navegação, confirmação, cancelamento e ações continuam no código recompilado original.
+- A camada é renderizada tanto no layout DS quanto no modo de tela única. Neste último, o painel da tela inferior cresce temporariamente quando qualquer uma dessas famílias está ativa; o mundo continua visível ao fundo.
+- A janela nativa usa fundo azul-claro, contorno azul-acinzentado, texto azul-escuro e destaque dourado, mantendo a linguagem visual de Pokémon Platinum. O seletor de saves no boot recebeu a mesma paleta.
 
-Esta é a primeira família de menus. Diálogos de confirmação, listas de NPCs, menus da bolsa, party e aplicações ainda usam a apresentação original e serão migrados por etapas, sem alterar seus contratos de seleção.
+**Limites da etapa:** `ListMenu` (listas roláveis), diálogos de texto, menus específicos de batalha, bolsa, equipe e aplicações ainda não são substituídos de forma abrangente. Eles exigem contratos e estruturas próprias e serão migrados individualmente; não devem ser confundidos com os menus simples `Menu`.
 
 ## Sobre o Eidos como base
 

@@ -223,9 +223,13 @@ int main(int argc, char **argv)
     plat_camera_init();            /* presets de enquadramento */
     plat_camera_apply(plat_ui_single_enabled());
     hle_init();
-    plat_native_menu_init(sym_addr("StartMenu_Main"));
+    plat_native_menu_init(sym_addr("StartMenu_Main"),
+                          sym_addr("Menu_ProcessInput"),
+                          sym_addr("Menu_ProcessInputWithSound"));
     if (!sym_addr("StartMenu_Main"))
-        fprintf(stderr, "[ui] símbolo StartMenu_Main ausente; substituição visual do menu desativada.\n");
+        fprintf(stderr, "[ui] símbolo StartMenu_Main ausente; substituição do menu de pausa desativada.\n");
+    if (!sym_addr("Menu_ProcessInput") && !sym_addr("Menu_ProcessInputWithSound"))
+        fprintf(stderr, "[ui] símbolos Menu_ProcessInput ausentes; menus simples permanecem na apresentação original.\n");
     verbose = getenv("PLAT_TRACE") != NULL;
     tracing = 1;
     setvbuf(stdout, NULL, _IOLBF, BUFSIZ);

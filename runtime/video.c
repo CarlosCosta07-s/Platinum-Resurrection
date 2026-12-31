@@ -149,8 +149,13 @@ void video_frame(unsigned long frame)
     }
     eidos_prof_end(EIDOS_PROF_MAIN, phase_start);
 
-    /* Redesenha só a janela do menu; o jogo continua controlando a seleção. */
+    /*
+     * As duas camadas nativas só redesenham pixels. A navegação e os callbacks
+     * continuam nas funções recompiladas do jogo.
+     */
     plat_native_menu_render(bottom, width, height, scale);
+    plat_native_menu_render_standard(top, width, height, scale, 0);
+    plat_native_menu_render_standard(bottom, width, height, scale, 1);
 
     if (shot) {
         char path[1024];

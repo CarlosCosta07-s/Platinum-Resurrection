@@ -3,10 +3,7 @@
 Port nativo para PC de Pokémon Platinum por **recompilação estática**: o código
 ARM do cartucho é traduzido para C e compilado para o computador.
 
-> **Ainda incompleto: sem som.** O armazenamento nativo está ligado às rotinas de save. O menu de pausa já tem uma camada visual nativa sincronizada à lista e ao cursor originais; diálogos e submenus ainda serão migrados por etapas. O jogo abre em uma janela e o mapa
-> aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com
-> os personagens. Feche o jogo e o progresso se perde. Batalhas ainda não foram
-> testadas.
+> **Ainda incompleto: sem som.** O armazenamento nativo está ligado às rotinas de save, mas a gravação e a reabertura ainda precisam de validação funcional com uma ROM local. O menu de pausa e menus simples baseados em `Menu` já recebem uma camada visual nativa; listas roláveis, diálogos e aplicações maiores serão migrados por etapas. O jogo abre em uma janela e o mapa aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com os personagens. Batalhas ainda não foram testadas.
 
 Projeto de fã, sem vínculo com Nintendo, Game Freak, Creatures ou The Pokémon
 Company. Este repositório não contém ROM, arquivos do jogo nem código gerado a
@@ -25,12 +22,12 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
 | Som | falta |
 | Armazenamento nativo | 4 slots manuais + autosave independente; leitura/gravação ligada às rotinas de save do jogo |\n| Menu nativo de saves | seletor de slot no início, estados de cada slot e status do autosave separado |
-| Menu de pausa nativo | substituição visual da janela original, mantendo opções desbloqueadas e callbacks do jogo |
+| Menus nativos | pausa e menus simples de escolha; conteúdo/cursor lidos da memória do jogo, sem substituir a lógica original |
 
 
 ### Modo widescreen, câmera e qualidade gráfica
 
-O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena horizontalmente a 16:9. O mundo ocupa a janela panorâmica inteira, sem esticar personagens ou depender de uma cópia desfocada para completar as laterais. A tela inferior continua em um painel flutuante com toque convertido para as coordenadas DS. Durante o menu de pausa, esse painel aumenta para dar mais espaço à interface e continua mostrando o mundo do jogo ao fundo.
+O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena horizontalmente a 16:9. O mundo ocupa a janela panorâmica inteira, sem esticar personagens ou depender de uma cópia desfocada para completar as laterais. A tela inferior continua em um painel flutuante com toque convertido para as coordenadas DS. Quando o menu de pausa ou um menu simples está ativo, esse painel aumenta para dar mais espaço à interface e continua mostrando o mundo do jogo ao fundo.
 
 - **F10:** alterna entre o layout DS e o widescreen.
 - **F9:** alterna entre três enquadramentos widescreen: padrão, mais aberto e mais aproximado.
@@ -38,7 +35,7 @@ O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena h
 - **F8:** alterna entre filtragem de pixels nítida (nearest) e suave (linear).
 - **Controle:** suporte SDL GameController para direcional, analógico esquerdo, botões, Start/Back e ombros.
 
-O modo de duas telas e a resolução 3D nativa continuam sendo as opções de compatibilidade e desempenho. O enquadramento ampliado ainda precisa de validação em mapas com limites próximos: o carregamento de blocos além da área normal do jogo não foi expandido nesta etapa. Os menus de jogo começam pelo menu de pausa: a camada nativa redesenha a lista e o cursor reais, mas mantém a lógica de desbloqueios, seleção e callbacks do código original. Outros diálogos e submenus serão migrados gradualmente.
+O modo de duas telas e a resolução 3D nativa continuam sendo as opções de compatibilidade e desempenho. O enquadramento ampliado ainda precisa de validação em mapas com limites próximos: o carregamento de blocos além da área normal do jogo não foi expandido nesta etapa. A camada de menus também observa `Menu_ProcessInput` e `Menu_ProcessInputWithSound`: ela lê a janela, as linhas/colunas, a lista de textos e o cursor das estruturas `Menu` e `StringList` do jogo. A camada redesenha a apresentação, mas não trata entrada nem executa ações. Listas roláveis (`ListMenu`), diálogos de texto e aplicações maiores ainda serão migrados gradualmente.
 
 ### O que ainda é de mentira
 
@@ -155,7 +152,7 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `runtime/ui.c`, `runtime/ui.h` composição widescreen e painel flutuante
 - `runtime/save_store.c`, `runtime/save_store.h` armazenamento versionado, slots independentes, integridade CRC32 e recuperação por backup
 - `runtime/save_compat.c`, `runtime/save_compat.h` ponte para as rotinas de save do jogo, sem emular o chip Flash do DS
-- `runtime/native_menu.c`, `runtime/native_menu.h` substituição visual do menu de pausa baseada no estado real da lista do jogo
+- `runtime/native_menu.c`, `runtime/native_menu.h` substituição visual do menu de pausa e de menus simples baseada nas estruturas reais do jogo
 - `runtime/camera.c`, `runtime/quality.c`, `runtime/profiler.c` câmera, escala 3D e medição de fases
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos
 - `tests/` comparação com Unicorn, teste sintético do 3D e testes do compositor/câmera

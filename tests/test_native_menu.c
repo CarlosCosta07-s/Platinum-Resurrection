@@ -55,12 +55,22 @@ int main(void)
     const uint32_t task = RAM_BASE + 0x100u;
     const uint32_t start_menu = RAM_BASE + 0x200u;
     const uint32_t menu_object = RAM_BASE + 0x300u;
+    const uint32_t process_entry = 0x02030000u;
+    const uint32_t process_sound_entry = 0x02030004u;
+    const uint32_t basic_menu = RAM_BASE + 0x1000u;
+    const uint32_t choices = RAM_BASE + 0x1100u;
+    const uint32_t window = RAM_BASE + 0x1200u;
+    const uint32_t yes_string = RAM_BASE + 0x1300u;
+    const uint32_t no_string = RAM_BASE + 0x1400u;
     uint8_t options[7] = {0};
     uint8_t framebuffer[256u * 192u * 4u] = {0};
     uint8_t framebuffer_2x[512u * 384u * 4u] = {0};
+    uint8_t generic_top[256u * 192u * 4u] = {0};
+    uint8_t generic_top_2x[512u * 384u * 4u] = {0};
+    uint8_t generic_bottom[256u * 192u * 4u] = {0};
     unsigned count = 0, cursor = 0;
 
-    plat_native_menu_init(entry);
+    plat_native_menu_init(entry, process_entry, process_sound_entry);
     mem_w32(task + 0x0Cu, start_menu);
     mem_w32(start_menu + 0x20u, menu_object);
     mem_w16(start_menu + 0x2Au, 1u);
@@ -98,6 +108,65 @@ int main(void)
     plat_native_menu_observe(entry, task);
     assert(!plat_native_menu_is_active());
 
-    puts("Native Platinum start menu replacement tests: PASS");
+    /* Menu padrão: MenuTemplate + StringList + Window da decompilação. */
+    mem_w32(basic_menu + 0x00u, choices);
+    mem_w32(basic_menu + 0x04u, window);
+    mem_w8(basic_menu + 0x09u, 1u);      /* uma coluna */
+    mem_w8(basic_menu + 0x0Au, 2u);      /* duas opções */
+    mem_w8(basic_menu + 0x0Bu, 0u);
+    mem_w8(basic_menu + 0x15u, 1u);      /* cursor em NO */
+    mem_w8(basic_menu + 0x16u, 20u);
+    mem_w8(basic_menu + 0x17u, 14u);
+    mem_w8(basic_menu + 0x18u, 8u);
+    mem_w8(basic_menu + 0x19u, 6u);
+    mem_w8(basic_menu + 0x1Au, 12u);
+    mem_w8(window + 0x04u, 1u);          /* BG principal / tela superior */
+    mem_w8(window + 0x05u, 2u);
+    mem_w8(window + 0x06u, 3u);
+    mem_w8(window + 0x07u, 12u);
+    mem_w8(window + 0x08u, 6u);
+
+    mem_w32(choices + 0x00u, yes_string);
+    mem_w32(choices + 0x04u, 0u);
+    mem_w32(choices + 0x08u, no_string);
+    mem_w32(choices + 0x0Cu, 1u);
+
+    /* String { maxSize, size, integrity, charcode_t data[] }. */
+    mem_w16(yes_string, 4u);
+    mem_w16(yes_string + 2u, 3u);
+    mem_w32(yes_string + 4u, 0xB6F8D2ECu);
+    mem_w16(yes_string + 8u, 322u);      /* Y */
+    mem_w16(yes_string + 10u, 302u);     /* E */
+    mem_w16(yes_string + 12u, 316u);     /* S */
+    mem_w16(yes_string + 14u, 0xFFFEu);
+
+    mem_w16(no_string, 3u);
+    mem_w16(no_string + 2u, 2u);
+    mem_w32(no_string + 4u, 0xB6F8D2ECu);
+    mem_w16(no_string + 8u, 311u);       /* N */
+    mem_w16(no_string + 10u, 312u);      /* O */
+    mem_w16(no_string + 12u, 0xFFFEu);
+
+    plat_native_menu_observe(process_entry, basic_menu);
+    assert(plat_native_menu_is_active());
+    plat_native_menu_render_standard(generic_top, 256u, 192u, 1u, 0);
+    plat_native_menu_render_standard(generic_bottom, 256u, 192u, 1u, 1);
+    assert(generic_top[((size_t)24u * 256u + 16u) * 4u + 3u] == 255u);
+    assert(generic_bottom[((size_t)24u * 256u + 16u) * 4u + 3u] == 0u);
+
+    plat_native_menu_render_standard(generic_top_2x, 512u, 384u, 2u, 0);
+    assert(generic_top_2x[((size_t)48u * 512u + 32u) * 4u + 3u] == 255u);
+
+    plat_native_menu_advance_frame();
+    assert(plat_native_menu_is_active());
+    plat_native_menu_advance_frame();
+    assert(!plat_native_menu_is_active());
+
+    /* Uma estrutura/string inválida não deve ativar nem desenhar um menu. */
+    mem_w32(no_string + 4u, 0u);
+    plat_native_menu_observe(process_sound_entry, basic_menu);
+    assert(!plat_native_menu_is_active());
+
+    puts("Native Platinum start and standard menu replacement tests: PASS");
     return 0;
 }
