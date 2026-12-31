@@ -181,6 +181,8 @@ int main(void)
     plat_native_menu_observe(process_sound_entry, basic_menu);
     assert(!plat_native_menu_is_active());
 
+    /* Reabre o menu de campo após o teste de encerramento anterior. */
+    mem_w16(start_menu + 0x2Au, 1u);
     /* A opção SAVE abre o painel com slots reais, sem escrever no autosave. */
     mem_w8(start_menu + 0x30u, 4u);
     mem_w8(start_menu + 0x31u, 1u);
