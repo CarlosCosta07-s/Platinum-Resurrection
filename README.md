@@ -36,7 +36,9 @@ O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena h
 - **F8:** alterna entre filtragem de pixels nítida (nearest) e suave (linear).
 - **Controle:** suporte SDL GameController para direcional, analógico esquerdo, botões, Start/Back e ombros.
 
-O modo de duas telas e a resolução 3D nativa continuam sendo as opções de compatibilidade e desempenho. O enquadramento ampliado ainda precisa de validação em mapas com limites próximos: o carregamento de blocos além da área normal do jogo não foi expandido nesta etapa. O painel de pausa foi redesenhado como um centro de navegação com duas áreas: categorias à esquerda e conteúdo contextual à direita. Ao destacar **Save**, o conteúdo apresenta os quatro slots manuais, o slot ativo e o estado separado do autosave. A ação de salvar continua usando o fluxo original do jogo, que persiste no slot ativo; a troca de slot é feita no Save Center de inicialização, antes de carregar os dados em memória.\n\nOs menus simples observados por `Menu_ProcessInput` e `Menu_ProcessInputWithSound` também recebem a nova moldura e o novo destaque de seleção. Listas roláveis (`ListMenu`) e aplicações maiores ainda exigem migração individual.
+O modo de duas telas e a resolução 3D nativa continuam sendo as opções de compatibilidade e desempenho. O enquadramento ampliado ainda precisa de validação em mapas com limites próximos: o carregamento de blocos além da área normal do jogo não foi expandido nesta etapa. O painel de pausa foi redesenhado como um centro de navegação com duas áreas: categorias à esquerda e conteúdo contextual à direita. Ao destacar **Save**, o conteúdo apresenta os quatro slots manuais, o slot ativo e o estado separado do autosave. A ação de salvar continua usando o fluxo original do jogo, que persiste no slot ativo; a troca de slot é feita no Save Center de inicialização, antes de carregar os dados em memória.
+
+Os menus simples observados por `Menu_ProcessInput` e `Menu_ProcessInputWithSound` também recebem a nova moldura e o novo destaque de seleção. Listas roláveis (`ListMenu`) e aplicações maiores ainda exigem migração individual.
 
 ### O que ainda é de mentira
 
@@ -151,7 +153,8 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `recompiler/` tradutor ARM/Thumb para C
 - `runtime/` CPU, despachante, memória e integração do hardware 3D
 - `runtime/ui.c`, `runtime/ui.h` composição widescreen e painel flutuante
-- `runtime/save_store.c`, `runtime/save_store.h` armazenamento versionado, slots independentes, integridade CRC32 e recuperação por backup\n- `runtime/save_menu.c`, `runtime/save_menu.h` Save Center inicial com seleção, gerenciamento e exclusão confirmada de slots manuais
+- `runtime/save_store.c`, `runtime/save_store.h` armazenamento versionado, slots independentes, integridade CRC32 e recuperação por backup
+- `runtime/save_menu.c`, `runtime/save_menu.h` Save Center inicial com seleção, gerenciamento e exclusão confirmada de slots manuais
 - `runtime/save_compat.c`, `runtime/save_compat.h` ponte para as rotinas de save do jogo, sem emular o chip Flash do DS
 - `runtime/native_menu.c`, `runtime/native_menu.h` painel de pausa reimaginado, Save Center contextual e menus simples redesenhados
 - `runtime/camera.c`, `runtime/quality.c`, `runtime/profiler.c` câmera, escala 3D e medição de fases
