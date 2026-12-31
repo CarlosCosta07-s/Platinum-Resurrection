@@ -74,6 +74,17 @@ jobs:
             runtime/quality.c runtime/camera.c tests/test_runtime_options.c \
             -o build/test-runtime-options
           ./build/test-runtime-options
+      - name: Compile and run camera and GX matrix integration tests
+        run: |
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror \\
+            -ffunction-sections -fdata-sections \\
+            -Iruntime \\
+            -Ithird_party/eidos/sdk \\
+            -Ithird_party/eidos/engine/g3d \\
+            runtime/camera.c third_party/eidos/engine/g3d/mtx.c \\
+            tests/test_camera_mtx_integration.c \\
+            -Wl,--gc-sections -o build/test-camera-mtx
+          ./build/test-camera-mtx
       - name: Compile and run widescreen compositor tests
         run: |
           gcc -std=c11 -O2 -Wall -Wextra -Werror \
