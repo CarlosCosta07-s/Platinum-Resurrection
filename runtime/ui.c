@@ -66,7 +66,6 @@ static void stroke_rect(int x, int y, int w, int h,
 static void blit_widescreen_world(const uint8_t *src, unsigned scale)
 {
     const unsigned src_w = DS_W * scale;
-    const unsigned src_h = DS_H * scale;
     const unsigned dst_w = PLAT_UI_SINGLE_WIDTH * scale;
     const unsigned dst_h = PLAT_UI_SINGLE_HEIGHT * scale;
     unsigned y, x;
@@ -155,11 +154,23 @@ const uint8_t *plat_ui_compose(const uint8_t *top, const uint8_t *bottom,
         }
     }
 
-    if (width) *width = (int)canvas_width;
-    if (height) *height = (int)canvas_height;
-    if (touch_x) *touch_x = image_x;
-    if (touch_y) *touch_y = image_y;
-    if (touch_width) *touch_width = image_w;
-    if (touch_height) *touch_height = image_h;
+    if (width) {
+        *width = (int)canvas_width;
+    }
+    if (height) {
+        *height = (int)canvas_height;
+    }
+    if (touch_x) {
+        *touch_x = image_x;
+    }
+    if (touch_y) {
+        *touch_y = image_y;
+    }
+    if (touch_width) {
+        *touch_width = image_w;
+    }
+    if (touch_height) {
+        *touch_height = image_h;
+    }
     return canvas;
 }
