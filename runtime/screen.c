@@ -12,6 +12,7 @@
 #include "quality.h"
 #include "prof.h"
 #include "ui.h"
+#include "save_menu.h"
 
 HostInput host_input;
 
@@ -132,6 +133,13 @@ int window_open(void)
 }
 
 int window_active(void) { return win != NULL; }
+
+int window_save_menu(unsigned initial_slot, unsigned *selected_slot)
+{
+    if (win == NULL || ren == NULL) return 0;
+    SDL_RenderSetLogicalSize(ren, 256, 384);
+    return save_menu_run(ren, initial_slot, selected_slot);
+}
 
 /* Ajusta textura e área lógica quando muda a resolução interna ou o layout. */
 static int output_resize(int width, int height)

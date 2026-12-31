@@ -2,6 +2,8 @@
 #define PLAT_SAVE_COMPAT_H
 #include <stdint.h>
 #include "save_store.h"
+
+#define SAVE_COMPAT_FLASH_SIZE 0x80000u
 typedef enum {
     SAVE_COMPAT_OK = 0,
     SAVE_COMPAT_INVALID_SLOT = -1,

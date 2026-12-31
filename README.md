@@ -24,7 +24,7 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Janela, teclado, mouse e controle (Windows e Linux) | pronto |
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
 | Som | falta |
-| Armazenamento nativo | 4 slots manuais + autosave independente; leitura/gravação ligada às rotinas de save do jogo |
+| Armazenamento nativo | 4 slots manuais + autosave independente; leitura/gravação ligada às rotinas de save do jogo |\n| Menu nativo de saves | seletor de slot no início, estados de cada slot e status do autosave separado |
 
 
 ### Modo widescreen, câmera e qualidade gráfica

@@ -19,6 +19,7 @@ extern HostInput host_input;
 int  window_open(void);
 int  window_active(void);
 void window_frame(const uint8_t *rgba);  /* 256x384, as duas telas */
+int  window_save_menu(unsigned initial_slot, unsigned *selected_slot);
 void window_frame_ex(const uint8_t *rgba, int width, int height,
                      int touch_x, int touch_y, int touch_width, int touch_height);
 

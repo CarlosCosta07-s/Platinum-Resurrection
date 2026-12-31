@@ -69,6 +69,10 @@ A ponte de compatibilidade também está conectada às três rotinas globais do 
 
 **Limites desta etapa:** a seleção do slot é temporariamente feita por `PLAT_SAVE_SLOT=1..4` (padrão 1); ainda falta uma interface própria para escolher slots, mostrar metadados e apagar saves. O slot automático está reservado e isolado, mas nenhuma rotina o grava. A política e os momentos do autosave continuam em aberto. A integração também precisa de validação funcional com ROM local em execução real.
 
+## Menu nativo de seleção de saves
+
+O runtime agora abre um menu próprio antes da execução do jogo. Ele apresenta os quatro slots manuais com seus estados (vazio, dados salvos, backup recuperável, corrompido, incompatível ou erro de leitura), permite navegar por teclado, controle ou mouse e só então inicializa a memória de save do slot escolhido. O autosave aparece em uma área separada e somente informativa. O menu não muda de slot durante a sessão.
+
 ## Sobre o Eidos como base
 
 O Eidos é a referência arquitetural para apresentação unificada, mas seus endereços e receitas de Pokémon Black/White não podem ser reutilizados como se fossem os de Platinum. O port já incorpora o compositor 2D e o motor GX de software, incluindo APIs genéricas de escala interna e ajuste do clip matrix. As integrações específicas de Platinum devem continuar sendo fundamentadas na decompilação [pret/pokeplatinum](https://github.com/pret/pokeplatinum).

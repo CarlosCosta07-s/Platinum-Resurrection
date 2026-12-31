@@ -142,18 +142,27 @@ static int save_store_init_host(void)
         SDL_free(preference_path);
         return 0;
     }
-    SaveCompatResult compat_result = save_compat_init_from_environment();
-    if (compat_result != SAVE_COMPAT_OK) {
-        fprintf(stderr, "[save] não foi possível carregar o slot manual: erro %d. "
-                        "Verifique PLAT_SAVE_SLOT e os arquivos .prsave.\n",
-                (int)compat_result);
-        SDL_free(preference_path);
-        return 0;
-    }
-    printf("[save] slot manual %u preparado em: %s\n",
-           save_compat_active_slot(), directory);
-
+    printf("[save] armazenamento preparado em: %s\n", directory);
     SDL_free(preference_path);
+    return 1;
+}
+
+
+static int initial_save_slot(unsigned *slot)
+{
+    const char *value = getenv("PLAT_SAVE_SLOT");
+    char *end = NULL;
+    unsigned long selected;
+
+    if (!slot) return 0;
+    if (!value || !value[0]) {
+        *slot = 1;
+        return 1;
+    }
+    selected = strtoul(value, &end, 10);
+    if (end == value || *end != '\\0' || selected < 1 || selected > 4)
+        return 0;
+    *slot = (unsigned)selected;
     return 1;
 }
 
@@ -178,6 +187,35 @@ int main(int argc, char **argv)
         fail(headless, "Não foi possível inicializar o armazenamento de saves.");
         return 2;
     }
+
+    if (headless) {
+        SaveCompatResult result = save_compat_init_from_environment();
+        if (result != SAVE_COMPAT_OK) {
+            fail(1, "Não foi possível carregar o slot de save solicitado.");
+            return 2;
+        }
+    } else {
+        unsigned initial_slot, selected_slot = 1;
+        if (!initial_save_slot(&initial_slot)) {
+            fail(0, "PLAT_SAVE_SLOT deve ser um valor entre 1 e 4.");
+            return 2;
+        }
+        if (!window_open()) {
+            fail(0, SDL_GetError());
+            return 2;
+        }
+        if (!window_save_menu(initial_slot, &selected_slot)) {
+            return 0;
+        }
+        SaveCompatResult result =
+            save_compat_init((SaveStoreSlot)(selected_slot - 1u));
+        if (result != SAVE_COMPAT_OK) {
+            fail(0, "O slot selecionado não pôde ser carregado. Verifique os arquivos de save.");
+            return 2;
+        }
+        printf("[save] slot manual %u selecionado.\\n", selected_slot);
+    }
+
     g3d_hw_reset();                /* FIFO, registradores e rasterizador 3D */
     plat_quality_init();           /* escala interna 3D (PLAT_3D_SCALE) */
     plat_camera_init();            /* presets de enquadramento */
@@ -186,10 +224,6 @@ int main(int argc, char **argv)
     verbose = getenv("PLAT_TRACE") != NULL;
     tracing = 1;
     setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
-    if (!headless && !window_open()) {
-        fail(0, SDL_GetError());
-        return 2;
-    }
     profiler_init(headless);
 
     cpu.ctrl = 0xD3;               /* SVC, interrupções desligadas */

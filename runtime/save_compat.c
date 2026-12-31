@@ -9,7 +9,6 @@
 #include <string.h>
 #include "rt.h"
 
-#define SAVE_COMPAT_FLASH_SIZE 0x80000u /* 128 setores de 4 KiB: 512 KiB */
 
 static uint8_t flash_image[SAVE_COMPAT_FLASH_SIZE];
 static SaveStoreSlot active_slot = SAVE_STORE_SLOT_1;
