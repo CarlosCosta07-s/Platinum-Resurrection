@@ -99,20 +99,21 @@ void plat_ui_toggle(void)
 }
 
 const uint8_t *plat_ui_compose(const uint8_t *top, const uint8_t *bottom,
-                              unsigned source_scale,
+                              unsigned source_scale, int menu_focus,
                               int *width, int *height,
                               int *touch_x, int *touch_y,
                               int *touch_width, int *touch_height)
 {
     const int s = source_scale == 2u ? 2 : 1;
-    const int panel_x = 292 * s;
-    const int panel_y = 108 * s;
-    const int panel_w = 208 * s;
-    const int panel_h = 172 * s;
-    const int image_x = 300 * s;
-    const int image_y = 128 * s;
-    const int image_w = 192 * s;
-    const int image_h = 144 * s;
+    /* A tela inferior cresce quando o menu nativo está aberto. */
+    const int panel_x = (menu_focus ? 260 : 292) * s;
+    const int panel_y = (menu_focus ? 90 : 108) * s;
+    const int panel_w = (menu_focus ? 242 : 208) * s;
+    const int panel_h = (menu_focus ? 184 : 172) * s;
+    const int image_x = (menu_focus ? 266 : 300) * s;
+    const int image_y = (menu_focus ? 96 : 128) * s;
+    const int image_w = (menu_focus ? 230 : 192) * s;
+    const int image_h = (menu_focus ? 172 : 144) * s;
 
     if (top == NULL || bottom == NULL) return NULL;
 
@@ -124,16 +125,16 @@ const uint8_t *plat_ui_compose(const uint8_t *top, const uint8_t *bottom,
 
     /* Painel da tela de toque, com sombra e moldura em escala independente. */
     fill_rect(panel_x + 5 * s, panel_y + 6 * s, panel_w, panel_h, 5, 8, 14);
-    fill_rect(panel_x, panel_y, panel_w, panel_h, 13, 20, 30);
-    stroke_rect(panel_x, panel_y, panel_w, panel_h, 72, 102, 125, 2 * s);
-    fill_rect(panel_x + 8 * s, panel_y + 8 * s, panel_w - 16 * s,
-              12 * s, 24, 39, 52);
-    fill_rect(panel_x + 14 * s, panel_y + 13 * s, 18 * s, 2 * s,
-              89, 190, 204);
-    fill_rect(panel_x + 36 * s, panel_y + 13 * s, 7 * s, 2 * s,
-              190, 158, 92);
-    fill_rect(panel_x + 48 * s, panel_y + 13 * s, 7 * s, 2 * s,
-              75, 91, 107);
+    fill_rect(panel_x, panel_y, panel_w, panel_h, 34, 57, 76);
+    stroke_rect(panel_x, panel_y, panel_w, panel_h, 218, 231, 238, 2 * s);
+    fill_rect(panel_x + 7 * s, panel_y + 7 * s, panel_w - 14 * s,
+              10 * s, 91, 129, 153);
+    fill_rect(panel_x + 13 * s, panel_y + 11 * s, 18 * s, 2 * s,
+              232, 219, 176);
+    fill_rect(panel_x + 37 * s, panel_y + 11 * s, 7 * s, 2 * s,
+              168, 190, 203);
+    fill_rect(panel_x + 49 * s, panel_y + 11 * s, 7 * s, 2 * s,
+              168, 190, 203);
     stroke_rect(image_x - s, image_y - s, image_w + 2 * s, image_h + 2 * s,
                 112, 143, 158, s);
     {

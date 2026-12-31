@@ -15,7 +15,7 @@ int plat_ui_single_enabled(void);
 void plat_ui_toggle(void);
 
 const uint8_t *plat_ui_compose(const uint8_t *top, const uint8_t *bottom,
-                              unsigned source_scale,
+                              unsigned source_scale, int menu_focus,
                               int *width, int *height,
                               int *touch_x, int *touch_y,
                               int *touch_width, int *touch_height);

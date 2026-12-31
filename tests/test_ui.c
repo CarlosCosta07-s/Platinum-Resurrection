@@ -28,7 +28,7 @@ int main(void)
     plat_ui_toggle();
     assert(plat_ui_single_enabled() == initial_mode);
 
-    frame = plat_ui_compose(top, bottom, 1, &width, &height,
+    frame = plat_ui_compose(top, bottom, 1, 0, &width, &height,
                             &touch_x, &touch_y, &touch_w, &touch_h);
     assert(frame != NULL);
     assert(width == 512 && height == 288);
@@ -50,7 +50,7 @@ int main(void)
     assert(frame[edge_pixel + 1] == 80);
     assert(frame[edge_pixel + 2] == 40);
 
-    frame = plat_ui_compose(top, bottom, 2, &width, &height,
+    frame = plat_ui_compose(top, bottom, 2, 0, &width, &height,
                             &touch_x, &touch_y, &touch_w, &touch_h);
     assert(frame != NULL);
     assert(width == 1024 && height == 576);
@@ -67,7 +67,15 @@ int main(void)
     assert(frame[panel_pixel + 1] == 190);
     assert(frame[panel_pixel + 2] == 230);
 
-    assert(plat_ui_compose(NULL, bottom, 1, NULL, NULL, NULL, NULL, NULL, NULL) == NULL);
+
+    frame = plat_ui_compose(top, bottom, 1, 1, &width, &height,
+                            &touch_x, &touch_y, &touch_w, &touch_h);
+    assert(frame != NULL);
+    assert(width == 512 && height == 288);
+    assert(touch_x == 266 && touch_y == 96);
+    assert(touch_w == 230 && touch_h == 172);
+
+    assert(plat_ui_compose(NULL, bottom, 1, 0, NULL, NULL, NULL, NULL, NULL, NULL) == NULL);
     puts("widescreen composition 1x/2x test: PASS");
     return 0;
 }
