@@ -81,6 +81,7 @@ jobs:
             -Iruntime \
             -Ithird_party/eidos/sdk \
             -Ithird_party/eidos/engine/g3d \
+            -Ithird_party/eidos/engine/g2d \
             runtime/camera.c third_party/eidos/engine/g3d/mtx.c \
             tests/test_camera_mtx_integration.c \
             -Wl,--gc-sections -o build/test-camera-mtx
