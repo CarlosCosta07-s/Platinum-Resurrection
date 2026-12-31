@@ -3,10 +3,10 @@
 Port nativo para PC de Pokémon Platinum por **recompilação estática**: o código
 ARM do cartucho é traduzido para C e compilado para o computador.
 
-> **Ainda incompleto.** O caminho 3D agora está integrado ao runtime e ao
-> compositor, mas a imagem do mapa ainda precisa de validação visual com a ROM.
-> Som e save continuam faltando. O jogo abre em uma janela, aceita teclado e
-> mouse e alcança o mapa; o progresso ainda se perde.
+> **Ainda incompleto: sem som nem save.** O jogo abre em uma janela e o mapa
+> aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com
+> os personagens. Feche o jogo e o progresso se perde. Batalhas ainda não foram
+> testadas.
 
 Projeto de fã, sem vínculo com Nintendo, Game Freak, Creatures ou The Pokémon
 Company. Este repositório não contém ROM, arquivos do jogo nem código gerado a
@@ -22,7 +22,7 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Boot: threads, VBlank, arquivos, overlays | pronto |
 | Imagem 2D (compositor do eidos) | pronto |
 | Janela, teclado e mouse (Windows e Linux) | pronto |
-| 3D (FIFO GX, registradores, texturas e rasterizador de software) | integrado; validação visual pendente |
+| 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade |
 | Som, save | falta |
 
 ### O que ainda é de mentira

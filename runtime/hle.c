@@ -119,6 +119,8 @@ static void os_load_context(Cpu *s)
 static void return_zero(Cpu *s) { ret(s, 0); }
 static void return_one(Cpu *s) { ret(s, 1); }
 
+static unsigned busy;           /* trabalho (em desvios) desde o último VBlank */
+
 /* CARDi_ReadRom(dma, origem, destino, tamanho, callback, arg, assíncrono) */
 static void card_read_rom(Cpu *s)
 {
@@ -126,6 +128,7 @@ static void card_read_rom(Cpu *s)
     uint32_t callback = mem_r32(s->r[13]), arg = mem_r32(s->r[13] + 4);
     for (uint32_t i = 0; i < len; i++)
         mem_w8(dst + i, src + i < rom_size ? rom_data[src + i] : 0xFF);
+    busy += 3000 + len / 2;          /* o cartucho é lento: o VBlank passa */
     ret(s, 0);
     if (callback) {                  /* chama callback(arg), que volta ao chamador */
         s->r[0] = arg;
@@ -144,6 +147,12 @@ static void card_read_rom(Cpu *s)
 #define IRQ_RETURN 0xFFFF0000u
 static Cpu interrupted;
 static uint32_t wake_thread;
+/* No DS o VBlank interrompe o jogo mesmo no meio de um carregamento longo. Sem
+ * isso, filas esvaziadas no VBlank enchem e descartam trabalho (ex.: a cópia das
+ * imagens dos personagens para a VRAM). Sem relógio de ciclos, o sinal chega
+ * depois de tantos desvios sem que o jogo pare para esperar por ele. */
+#define VBLANK_EVERY 60000u
+static int preempted;           /* o VBlank atual interrompeu código rodando */
 
 /*
  * Entrada roteirizada, para testar sem janela:
@@ -199,10 +208,36 @@ static void tp_calibrated_point(Cpu *s)
     ret(s, 0);
 }
 
+static void enter_vblank(Cpu *s, uint32_t handler)
+{
+    mem_w32(IRQ_TABLE + 0x3FF8u, mem_r32(IRQ_TABLE + 0x3FF8u) | 1);
+    set_mode(s, 0xD2);
+    s->r[14] = IRQ_RETURN;
+    s->thumb = handler & 1;
+    s->pc = handler & ~1u;
+}
+
+/* VBlank no meio do código, se as interrupções estiverem ligadas. */
+static int preempt(Cpu *s)
+{
+    uint32_t handler = mem_r32(IRQ_TABLE), mode = s->ctrl & 0x1F;
+    if ((s->ctrl & 0x80) || (mode != 0x1F && mode != 0x10) || !handler ||
+        !(mem_r32(0x04000208u) & 1) || !(mem_r32(0x04000210u) & 1))
+        return 0;
+    interrupted = *s;
+    preempted = 1;
+    busy = 0;
+    hle_frames++;
+    enter_vblank(s, handler);
+    return 1;
+}
+
 static void os_halt(Cpu *s)
 {
     uint32_t handler = mem_r32(IRQ_TABLE);          /* bit 0: VBlank */
     interrupted = *s;
+    preempted = 0;
+    busy = 0;
     hle_frames++;
     if (!(mem_r32(0x04000208u) & 1) || !(mem_r32(0x04000210u) & 1) || !handler) {
         video_frame(hle_frames);                    /* a janela não pode travar */
@@ -210,11 +245,7 @@ static void os_halt(Cpu *s)
         ret(s, 0);                                  /* VBlank desligado */
         return;
     }
-    mem_w32(IRQ_TABLE + 0x3FF8u, mem_r32(IRQ_TABLE + 0x3FF8u) | 1);
-    set_mode(s, 0xD2);
-    s->r[14] = IRQ_RETURN;
-    s->thumb = handler & 1;
-    s->pc = handler & ~1u;
+    enter_vblank(s, handler);
 }
 
 static void irq_return(Cpu *s)
@@ -224,6 +255,11 @@ static void irq_return(Cpu *s)
     set_mode(s, interrupted.ctrl);
     memcpy(s->r, interrupted.r, sizeof s->r);
     s->n = interrupted.n; s->z = interrupted.z; s->c = interrupted.c; s->v = interrupted.v;
+    if (preempted) {                /* volta exatamente para onde estava */
+        s->pc = interrupted.pc;
+        s->thumb = interrupted.thumb;
+        return;                     /* as threads acordam no próximo OS_Halt */
+    }
     ret(s, 0);                                      /* sai de OS_Halt */
     if (mem_r32(IRQ_QUEUE)) {                       /* há threads esperando */
         s->r[0] = IRQ_QUEUE;
@@ -307,6 +343,7 @@ void hle_init(void)
 int hle_dispatch(Cpu *s)
 {
     if (s->pc == IRQ_RETURN) { irq_return(s); return 1; }
+    if (++busy >= VBLANK_EVERY && preempt(s)) return 1;
     if (s->pc == start_overlay) overlay_started(s->r[0]);
     for (size_t i = 0; i < sizeof hooks / sizeof hooks[0]; i++)
         if (hooks[i].addr == s->pc) { hooks[i].fn(s); return 1; }

@@ -2,12 +2,8 @@
 
 ## Próximos passos
 
-1. **3D — integração e teste sintético concluídos**: `engine/g3d` está ligado
-   à FIFO GX, aos registradores, às texturas via VRAM e à composição das telas.
-   O CI liga o motor à memória e à VRAM reais do runtime e envia listas pelas
-   rotas `mem_w32`, ponteiro DS e DMA. Geometria e textura PAL16 geram quadros
-   não vazios com várias cores. Próximo passo: validar visualmente o
-   mapa real com a ROM e corrigir diferenças de comandos, câmera e materiais.
+1. **Batalhas e mais mapas**: jogar além da primeira cidade e corrigir o que
+   parar ou sair errado.
 2. **Save**: imitar o chip de memória do cartucho em um arquivo.
 3. **Som**: implementar o caminho do ARM7, em vez dos retornos fixos atuais.
 
@@ -31,17 +27,14 @@ foram incorporados.
   útil como referência de nomes de funções.
 
 
-## Limites atuais da integração 3D
+## Limites atuais
 
-O renderizador de software do eidos processa o fluxo GX e entrega o quadro
-3D RGBA ao compositor 2D. A integração do port também encaminha listas enviadas
-por `MI_SendGXCommandAsync`, gravações pela janela de I/O e transferências DMA
-direcionadas à FIFO/portas GX. O teste sintético confirma as três rotas de envio,
-mas não reproduz a câmera, os materiais nem a ordem de desenho de uma área do
-jogo. A validação visual do mapa ainda depende de
-executar o jogo com a ROM compatível; o rasterizador não deve ser tratado como
-pixel-idêntico ao hardware do DS.
-
+- O 3D foi conferido visualmente no quarto, na casa e em Twinleaf Town. Não foi
+  comparado pixel a pixel com um console.
+- Não há relógio de ciclos. O VBlank chega quando o jogo para para esperar por
+  ele ou, durante carregamentos, depois de certa quantidade de trabalho e de
+  leitura do cartucho (`runtime/hle.c`). Os valores são estimativas.
+- O relógio do console (RTC) não é imitado.
 
 ## Validação da ROM
 

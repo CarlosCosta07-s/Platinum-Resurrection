@@ -23,6 +23,7 @@ void bw_shared_lock(void) {}
 void bw_shared_unlock(void) {}
 unsigned long long eidos_prof_begin(void) { return 0; }
 void eidos_prof_end(int phase, unsigned long long t0) { (void)phase; (void)t0; }
+unsigned g2d_par_workers(void) { return 0; }   /* uma faixa só */
 void g2d_par_run(unsigned n, void (*fn)(void *, unsigned), void *ctx)
 {
     for (unsigned i = 0; i < n; i++) fn(ctx, i);   /* sem threads por enquanto */
