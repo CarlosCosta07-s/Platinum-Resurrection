@@ -228,8 +228,8 @@ int main(void)
     mem_w8(list_menu + 0x16u, 2u);         /* deslocamento do cursor */
     mem_w8(list_menu + 0x17u, 2u);         /* yOffset */
     mem_w16(list_menu + 0x19u, 16u);       /* lineSpacing = 2 */
-    mem_w16(list_menu + 0x28u, 1u);        /* lista já rolada */
-    mem_w16(list_menu + 0x2Au, 1u);        /* cursor na segunda linha */
+    mem_w16(list_menu + 0x2Cu, 1u);        /* lista já rolada */
+    mem_w16(list_menu + 0x2Eu, 1u);        /* cursor na segunda linha */
 
     mem_w8(list_window + 0x04u, 5u);       /* tela inferior */
     mem_w8(list_window + 0x05u, 4u);
