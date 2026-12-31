@@ -3,10 +3,10 @@
 Port nativo para PC de Pokémon Platinum por **recompilação estática**: o código
 ARM do cartucho é traduzido para C e compilado para o computador.
 
-> **Ainda incompleto: sem 3D, som nem save.** O jogo abre em uma janela, roda a
-> 60 quadros por segundo e aceita teclado e mouse: a introdução inteira funciona
-> e o mapa é alcançado, mas o cenário do mapa é 3D e aparece preto. Feche o
-> jogo e o progresso se perde.
+> **Ainda incompleto.** O caminho 3D agora está integrado ao runtime e ao
+> compositor, mas a imagem do mapa ainda precisa de validação visual com a ROM.
+> Som e save continuam faltando. O jogo abre em uma janela, aceita teclado e
+> mouse e alcança o mapa; o progresso ainda se perde.
 
 Projeto de fã, sem vínculo com Nintendo, Game Freak, Creatures ou The Pokémon
 Company. Este repositório não contém ROM, arquivos do jogo nem código gerado a
@@ -22,14 +22,16 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Boot: threads, VBlank, arquivos, overlays | pronto |
 | Imagem 2D (compositor do eidos) | pronto |
 | Janela, teclado e mouse (Windows e Linux) | pronto |
-| 3D, som, save | falta |
+| 3D (FIFO GX, registradores, texturas e rasterizador de software) | integrado; validação visual pendente |
+| Som, save | falta |
 
 ### O que ainda é de mentira
 
 O ARM7 não é executado. Energia, chip de save, Wi-Fi e som respondem com
-valores fixos (`runtime/hle.c`), e os comandos 3D são descartados, então tudo o
-que é 3D aparece preto. As telas 2D não foram comparadas pixel a pixel com um
-console ou emulador.
+valores fixos (`runtime/hle.c`). O caminho 3D usa um mecanismo de hardware
+virtual e rasterização de software; a imagem ainda não foi comparada pixel a
+pixel com um console, e alguns efeitos continuam aproximados ou não suportados.
+As telas 2D também não foram comparadas pixel a pixel com um console.
 
 ## Como compilar
 
@@ -106,8 +108,8 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 
 - `tools/` extração da ROM, símbolos e compilação
 - `recompiler/` tradutor ARM/Thumb para C
-- `runtime/` CPU, despachante, memória e partes nativas do sistema
-- `third_party/eidos/` compositor 2D do eidos
+- `runtime/` CPU, despachante, memória e integração do hardware 3D
+- `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos
 - `tests/` comparação com o emulador Unicorn
 - `docs/plano.md` próximos passos
 
