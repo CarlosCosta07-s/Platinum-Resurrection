@@ -944,6 +944,106 @@ static const char *bag_pocket_name(unsigned pocket_type)
     return pocket_type < 8u ? labels[pocket_type] : "BAG";
 }
 
+static void draw_native_bag_touch_ui(uint8_t *rgba, unsigned width,
+                                          unsigned height, unsigned scale)
+{
+    static const Color background = {19, 42, 60};
+    static const Color panel = {31, 63, 83};
+    static const Color panel_edge = {111, 145, 163};
+    static const Color paper = {237, 243, 245};
+    static const Color ink = {28, 51, 68};
+    static const Color muted = {145, 168, 181};
+    static const Color gold = {196, 157, 83};
+    static const Color selected = {250, 246, 231};
+    static const int positions_1[1][2] = {{155, 163}};
+    static const int positions_4[4][2] = {
+        {27, 51}, {59, 139}, {195, 139}, {227, 51}
+    };
+    static const int positions_7[7][2] = {
+        {35, 99}, {59, 139}, {99, 163}, {155, 163},
+        {195, 139}, {219, 99}, {227, 51}
+    };
+    static const int positions_8[8][2] = {
+        {27, 51}, {35, 99}, {59, 139}, {99, 163},
+        {155, 163}, {195, 139}, {219, 99}, {227, 51}
+    };
+    const ListMenuVisual *menu = &list_menu;
+    const int (*positions)[2] = positions_8;
+    int x, y;
+
+    fill_rect(rgba, width, height, scale, 0, 0, 256, 192, background);
+    fill_rect(rgba, width, height, scale, 7, 6, 242, 20, panel);
+    outline_rect(rgba, width, height, scale, 7, 6, 242, 20, panel_edge, 1);
+    fill_rect(rgba, width, height, scale, 12, 10, 3, 12, gold);
+    draw_text(rgba, width, height, scale, 21, 13, "BAG POCKETS", paper);
+    draw_text(rgba, width, height, scale, 174, 13, "TOUCH TO SELECT",
+              muted);
+
+    if (menu->accessible_pocket_count == 1u) {
+        positions = positions_1;
+    } else if (menu->accessible_pocket_count == 4u) {
+        positions = positions_4;
+    } else if (menu->accessible_pocket_count == 7u) {
+        positions = positions_7;
+    }
+
+    /* These centers match the original pocket touch rectangles. */
+    for (unsigned i = 0; i < menu->accessible_pocket_count; i++) {
+        unsigned type = menu->accessible_pocket_types[i];
+        int selected_pocket = type == menu->pocket_type;
+        x = positions[i][0];
+        y = positions[i][1];
+
+        fill_rect(rgba, width, height, scale, x - 17, y - 13, 34, 26,
+                  selected_pocket ? selected : panel);
+        outline_rect(rgba, width, height, scale, x - 17, y - 13, 34, 26,
+                     selected_pocket ? gold : panel_edge, 1);
+        if (selected_pocket) {
+            fill_rect(rgba, width, height, scale, x - 14, y - 10, 2, 20, gold);
+        }
+        draw_text_in_rect(rgba, width, height, scale, x - 15, y - 3,
+                          bag_pocket_short_label(type),
+                          selected_pocket ? ink : paper,
+                          x - 15, y - 5, 30, 10);
+    }
+
+    /* Center card shows the same live selection used by the upper-screen list. */
+    fill_rect(rgba, width, height, scale, 77, 55, 102, 78, panel);
+    outline_rect(rgba, width, height, scale, 77, 55, 102, 78,
+                 panel_edge, 1);
+    fill_rect(rgba, width, height, scale, 84, 62, 3, 12, gold);
+    draw_text_in_rect(rgba, width, height, scale, 92, 65,
+                      bag_pocket_name(menu->pocket_type), paper,
+                      91, 62, 80, 12);
+    fill_rect(rgba, width, height, scale, 85, 83, 86, 1,
+              (Color){83, 111, 128});
+    if (menu->selected_item != 0u) {
+        draw_text_in_rect(rgba, width, height, scale, 85, 91,
+                          menu->labels[menu->cursor_pos], selected,
+                          84, 88, 87, 16);
+        {
+            char quantity[8];
+            unsigned amount = menu->selected_quantity;
+            unsigned digits = 0;
+            quantity[digits++] = 'X';
+            if (amount >= 100u) quantity[digits++] = (char)('0' + (amount / 100u) % 10u);
+            if (amount >= 10u) quantity[digits++] = (char)('0' + (amount / 10u) % 10u);
+            quantity[digits++] = (char)('0' + amount % 10u);
+            quantity[digits] = '\0';
+            draw_text_in_rect(rgba, width, height, scale, 85, 108,
+                              quantity, gold, 84, 105, 86, 10);
+        }
+    } else {
+        draw_text_in_rect(rgba, width, height, scale, 85, 96,
+                          "SELECT AN ITEM", muted,
+                          84, 93, 86, 10);
+    }
+
+    fill_rect(rgba, width, height, scale, 7, 181, 242, 1, gold);
+    draw_text(rgba, width, height, scale, 13, 184, "L/R POCKET", muted);
+    draw_text(rgba, width, height, scale, 160, 184, "A SELECT", paper);
+}
+
 static void draw_native_bag_menu(uint8_t *rgba, unsigned width,
                                  unsigned height, unsigned scale)
 {
@@ -1153,7 +1253,8 @@ void plat_native_menu_render_list(uint8_t *rgba, unsigned width,
         return;
 
     if (menu->is_bag) {
-        if (!bottom_screen) draw_native_bag_menu(rgba, width, height, scale);
+        if (bottom_screen) draw_native_bag_touch_ui(rgba, width, height, scale);
+        else draw_native_bag_menu(rgba, width, height, scale);
         return;
     }
 
