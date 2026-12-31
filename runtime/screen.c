@@ -1,13 +1,15 @@
 /*
- * A janela do jogo (SDL2): as duas telas ou a composição unificada.
- * O jogo chama window_frame() a cada VBlank; ali desenhamos, lemos a entrada
- * e seguramos o ritmo do DS (59,8 quadros por segundo).
+ * A janela SDL2: apresentação DS ou widescreen, teclado, controle e mouse.
+ * A entrada continua sendo convertida para os botões/toques originais do DS.
  */
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "camera.h"
 #include "host.h"
+#include "quality.h"
 #include "ui.h"
 
 HostInput host_input;
@@ -15,7 +17,9 @@ HostInput host_input;
 static SDL_Window *win;
 static SDL_Renderer *ren;
 static SDL_Texture *tex;
+static SDL_GameController *controller;
 static int fast, fullscreen, mouse_down;
+static int linear_filter;
 static int texture_w = 256, texture_h = 384;
 static int touch_left, touch_top = 192, touch_width = 256, touch_height = 192;
 
@@ -33,6 +37,7 @@ static int output_scale(int width, int height)
 {
     SDL_Rect area = { 0, 0, 1280, 800 };
     int sx, sy, scale;
+
     SDL_GetDisplayUsableBounds(0, &area);
     sx = (area.w - 40) / width;
     sy = (area.h - 60) / height;
@@ -40,50 +45,102 @@ static int output_scale(int width, int height)
     return scale < 1 ? 1 : scale;
 }
 
+static void apply_texture_filter(void)
+{
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, linear_filter ? "1" : "0");
+#if SDL_VERSION_ATLEAST(2, 0, 12)
+    if (tex != NULL) {
+        SDL_SetTextureScaleMode(tex, linear_filter ? SDL_ScaleModeLinear
+                                                   : SDL_ScaleModeNearest);
+    }
+#endif
+}
+
+static void update_title(void)
+{
+    char title[160];
+
+    snprintf(title, sizeof title, "Platinum Resurrection | %s | %s%s",
+             plat_camera_name(), plat_quality_name(),
+             linear_filter ? " | filtro suave" : " | pixel nítido");
+    if (win != NULL) SDL_SetWindowTitle(win, title);
+}
+
+static void open_controller(int index)
+{
+    if (controller != NULL || index < 0 || !SDL_IsGameController(index)) return;
+    controller = SDL_GameControllerOpen(index);
+}
+
+static void find_controller(void)
+{
+    int i;
+
+    if (controller != NULL) return;
+    for (i = 0; i < SDL_NumJoysticks(); i++) {
+        if (SDL_IsGameController(i)) {
+            open_controller(i);
+            if (controller != NULL) return;
+        }
+    }
+}
+
 int window_open(void)
 {
     int scale;
-    if (SDL_Init(SDL_INIT_VIDEO)) return 0;
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
+    const char *filter = getenv("PLAT_FILTER");
+
+    linear_filter = filter != NULL && strcmp(filter, "linear") == 0;
+    apply_texture_filter();
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER)) return 0;
+    SDL_GameControllerEventState(SDL_ENABLE);
+    find_controller();
+
     scale = output_scale(256, 384);
-    win = SDL_CreateWindow("Platinum Resurrection", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                           256 * scale, 384 * scale, SDL_WINDOW_RESIZABLE);
+    win = SDL_CreateWindow("Platinum Resurrection", SDL_WINDOWPOS_CENTERED,
+                           SDL_WINDOWPOS_CENTERED, 256 * scale, 384 * scale,
+                           SDL_WINDOW_RESIZABLE);
     if (!win) return 0;
     ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
     if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
     if (!ren) return 0;
     SDL_RenderSetLogicalSize(ren, 256, 384);
-    tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, 256, 384);
+    tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32,
+                            SDL_TEXTUREACCESS_STREAMING, 256, 384);
+    apply_texture_filter();
+    update_title();
     return tex != NULL;
 }
 
 int window_active(void) { return win != NULL; }
 
-/* Ajusta a textura e a área lógica sem recriar a janela nem perder o modo DS. */
+/* Ajusta textura e área lógica quando muda a resolução interna ou o layout. */
 static int output_resize(int width, int height)
 {
     SDL_Texture *next;
-    if (width == texture_w && height == texture_h) return 1;
+    int scale;
 
-    next = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
-                             width, height);
+    if (width == texture_w && height == texture_h) return 1;
+    next = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32,
+                             SDL_TEXTUREACCESS_STREAMING, width, height);
     if (!next) return 0;
     if (tex) SDL_DestroyTexture(tex);
     tex = next;
     texture_w = width;
     texture_h = height;
     SDL_RenderSetLogicalSize(ren, width, height);
-    {
-        int scale = output_scale(width, height);
-        SDL_SetWindowSize(win, width * scale, height * scale);
-    }
+    apply_texture_filter();
+
+    scale = output_scale(width, height);
+    SDL_SetWindowSize(win, width * scale, height * scale);
+
     /* Um toque iniciado no layout anterior não pode continuar preso. */
     mouse_down = 0;
     host_input.touching = 0;
     return 1;
 }
 
-/* O ponteiro sobre a imagem da tela inferior torna-se toque DS (256x192). */
+/* O retângulo da tela inferior/painel torna-se toque DS (256x192). */
 static void touch_at(int x, int y)
 {
     host_input.touching = mouse_down &&
@@ -95,21 +152,77 @@ static void touch_at(int x, int y)
     }
 }
 
+static void controller_keys(uint16_t *mask)
+{
+    Sint16 lx, ly;
+
+    if (controller == NULL) return;
+
+#define PAD_KEY(button, bit) \
+    do { if (SDL_GameControllerGetButton(controller, button)) *mask |= (uint16_t)(1u << (bit)); } while (0)
+    PAD_KEY(SDL_CONTROLLER_BUTTON_A, 0);
+    PAD_KEY(SDL_CONTROLLER_BUTTON_B, 1);
+    PAD_KEY(SDL_CONTROLLER_BUTTON_BACK, 2);
+    PAD_KEY(SDL_CONTROLLER_BUTTON_START, 3);
+    PAD_KEY(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 4);
+    PAD_KEY(SDL_CONTROLLER_BUTTON_DPAD_LEFT, 5);
+    PAD_KEY(SDL_CONTROLLER_BUTTON_DPAD_UP, 6);
+    PAD_KEY(SDL_CONTROLLER_BUTTON_DPAD_DOWN, 7);
+    PAD_KEY(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, 8);
+    PAD_KEY(SDL_CONTROLLER_BUTTON_LEFTSHOULDER, 9);
+    PAD_KEY(SDL_CONTROLLER_BUTTON_X, 10);
+    PAD_KEY(SDL_CONTROLLER_BUTTON_Y, 11);
+#undef PAD_KEY
+
+    /* Analógico esquerdo também movimenta o personagem. */
+    lx = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX);
+    ly = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY);
+    if (lx > 16000) *mask |= 1u << 4;
+    if (lx < -16000) *mask |= 1u << 5;
+    if (ly < -16000) *mask |= 1u << 6;
+    if (ly > 16000) *mask |= 1u << 7;
+}
+
 static void events(void)
 {
     static int tapped;
     SDL_Event e;
+
     if (tapped) { tapped = 0; touch_at(-1, -1); }
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
         case SDL_QUIT:
+            if (controller != NULL) SDL_GameControllerClose(controller);
             SDL_Quit();
             exit(0);
-        case SDL_KEYDOWN:
-            if (e.key.keysym.scancode == SDL_SCANCODE_F10 && !e.key.repeat) {
-                plat_ui_toggle();
+        case SDL_CONTROLLERDEVICEADDED:
+            find_controller();
+            break;
+        case SDL_CONTROLLERDEVICEREMOVED:
+            if (controller != NULL &&
+                SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == e.cdevice.which) {
+                SDL_GameControllerClose(controller);
+                controller = NULL;
+                find_controller();
             }
-            if (e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) {
+            break;
+        case SDL_KEYDOWN:
+            if (e.key.keysym.scancode == SDL_SCANCODE_F7 && !e.key.repeat) {
+                plat_quality_cycle();
+                update_title();
+            } else if (e.key.keysym.scancode == SDL_SCANCODE_F8 && !e.key.repeat) {
+                linear_filter = !linear_filter;
+                apply_texture_filter();
+                update_title();
+            } else if (e.key.keysym.scancode == SDL_SCANCODE_F9 && !e.key.repeat) {
+                plat_camera_cycle();
+                plat_camera_apply(plat_ui_single_enabled());
+                update_title();
+            } else if (e.key.keysym.scancode == SDL_SCANCODE_F10 && !e.key.repeat) {
+                plat_ui_toggle();
+                plat_camera_apply(plat_ui_single_enabled());
+                update_title();
+            } else if (e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) {
                 fullscreen = !fullscreen;
                 SDL_SetWindowFullscreen(win, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
             }
@@ -131,11 +244,17 @@ static void events(void)
             break;
         }
     }
-    const Uint8 *state = SDL_GetKeyboardState(NULL);
-    host_input.keys = 0;
-    for (int i = 0; i < 12; i++)
-        if (state[keys[i][0]] || (keys[i][1] && state[keys[i][1]])) host_input.keys |= 1u << i;
-    fast = state[SDL_SCANCODE_TAB];
+
+    {
+        const Uint8 *state = SDL_GetKeyboardState(NULL);
+        host_input.keys = 0;
+        for (int i = 0; i < 12; i++) {
+            if (state[keys[i][0]] || (keys[i][1] && state[keys[i][1]]))
+                host_input.keys |= (uint16_t)(1u << i);
+        }
+        controller_keys(&host_input.keys);
+        fast = state[SDL_SCANCODE_TAB];
+    }
 }
 
 void window_frame_ex(const uint8_t *rgba, int width, int height,
@@ -143,6 +262,7 @@ void window_frame_ex(const uint8_t *rgba, int width, int height,
 {
     static Uint64 next;
     static unsigned skipped;
+
     if (!rgba || width <= 0 || height <= 0 || touch_w <= 0 || touch_h <= 0) return;
     if (!output_resize(width, height)) return;
 
@@ -151,31 +271,41 @@ void window_frame_ex(const uint8_t *rgba, int width, int height,
     touch_width = touch_w;
     touch_height = touch_h;
     events();
-    if (getenv("PLAT_FPS")) {                    /* medir velocidade */
+
+    if (getenv("PLAT_FPS")) {
         static Uint64 since;
         static unsigned count;
         Uint64 t = SDL_GetPerformanceCounter(), f = SDL_GetPerformanceFrequency();
         if (!since) since = t;
         count++;
         if (t - since >= 2 * f) {
-            fprintf(stderr, "%.1f quadros/s (quadro %lu)\n", count * (double)f / (t - since), hle_frames);
+            fprintf(stderr, "%.1f quadros/s (quadro %lu)\n",
+                    count * (double)f / (t - since), hle_frames);
             since = t;
             count = 0;
         }
     }
-    if (fast && ++skipped % 6) return;           /* acelerado: desenha 1 em 6 */
+
+    if (fast && ++skipped % 6) return;
     SDL_UpdateTexture(tex, NULL, rgba, width * 4);
     SDL_RenderClear(ren);
     SDL_RenderCopy(ren, tex, NULL, NULL);
     SDL_RenderPresent(ren);
     if (fast) { next = 0; return; }
 
-    Uint64 freq = SDL_GetPerformanceFrequency(), now = SDL_GetPerformanceCounter();
-    Uint64 frame = (Uint64)(freq / 59.8261);
-    if (!next || now > next + 4 * frame) next = now;   /* atrasou: não acumular */
-    next += frame;
-    while ((now = SDL_GetPerformanceCounter()) < next)
-        SDL_Delay((next - now) * 1000 / freq > 2 ? 1 : 0);
+    {
+        Uint64 freq = SDL_GetPerformanceFrequency();
+        Uint64 now = SDL_GetPerformanceCounter();
+        Uint64 frame = (Uint64)(freq / 59.8261);
+
+        if (!next || now > next + 4 * frame) next = now;
+        next += frame;
+        while ((now = SDL_GetPerformanceCounter()) < next) {
+            Uint64 remaining_ms = (next - now) * 1000u / freq;
+            if (remaining_ms > 2u) SDL_Delay((Uint32)(remaining_ms - 1u));
+            else SDL_Delay(1);
+        }
+    }
 }
 
 void window_frame(const uint8_t *rgba)
