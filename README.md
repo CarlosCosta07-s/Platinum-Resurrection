@@ -91,7 +91,13 @@ Se o jogo parar em algo que o port não suporta, ele grava `platinum-erro.txt`.
 ```sh
 pip install unicorn
 python3 tests/test_diff.py --extract extract
+python3 tools/check_3d_assets.py sua_rom.nds
 ```
+
+`check_3d_assets.py` lê a ROM sem extrair nem copiar seu conteúdo: valida a
+estrutura dos arquivos NitroFS/NARC e dos contêineres 3D BMD0/BTX0. O GitHub
+Actions também liga e executa um teste sintético do caminho GX até o framebuffer,
+com geometria e textura PAL16, sem depender da ROM.
 
 Variáveis de ambiente: `PLAT_HEADLESS=1` roda sem janela (o argumento numérico
 limita os desvios); `PLAT_SHOTS=pasta` e `PLAT_EVERY=n` gravam as telas em PNG;
@@ -110,7 +116,8 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `recompiler/` tradutor ARM/Thumb para C
 - `runtime/` CPU, despachante, memória e integração do hardware 3D
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos
-- `tests/` comparação com o emulador Unicorn
+- `tests/` comparação com Unicorn e teste sintético do hardware 3D
+- `tools/check_3d_assets.py` valida os modelos/texturas da ROM local
 - `docs/plano.md` próximos passos
 
 Todo o trabalho fica no branch `main`.
