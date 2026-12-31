@@ -52,6 +52,26 @@ void mem_w32(uint32_t address, uint32_t value)
     mem_w16(address + 2, (uint16_t)(value >> 16));
 }
 
+static uint16_t test_string_char(char c)
+{
+    if (c >= 'A' && c <= 'Z') return (uint16_t)(298u + (unsigned)(c - 'A'));
+    if (c >= 'a' && c <= 'z') return (uint16_t)(324u + (unsigned)(c - 'a'));
+    if (c == ' ') return 477u;
+    return 477u;
+}
+
+static void write_test_string(uint32_t address, const char *text)
+{
+    size_t length = strlen(text);
+    assert(length < 64u);
+    mem_w16(address, (uint16_t)(length + 1u));
+    mem_w16(address + 2u, (uint16_t)length);
+    mem_w32(address + 4u, 0xB6F8D2ECu);
+    for (size_t i = 0; i < length; i++)
+        mem_w16(address + 8u + (uint32_t)i * 2u, test_string_char(text[i]));
+    mem_w16(address + 8u + (uint32_t)length * 2u, 0xFFFEu);
+}
+
 int main(void)
 {
     char directory[] = "/tmp/platinum-native-menu-XXXXXX";
@@ -62,11 +82,20 @@ int main(void)
     const uint32_t menu_object = RAM_BASE + 0x300u;
     const uint32_t process_entry = 0x02030000u;
     const uint32_t process_sound_entry = 0x02030004u;
+    const uint32_t list_process_entry = 0x02030008u;
     const uint32_t basic_menu = RAM_BASE + 0x1000u;
     const uint32_t choices = RAM_BASE + 0x1100u;
     const uint32_t window = RAM_BASE + 0x1200u;
     const uint32_t yes_string = RAM_BASE + 0x1300u;
     const uint32_t no_string = RAM_BASE + 0x1400u;
+    const uint32_t list_menu = RAM_BASE + 0x2000u;
+    const uint32_t list_choices = RAM_BASE + 0x2100u;
+    const uint32_t list_window = RAM_BASE + 0x2200u;
+    const uint32_t list_header = RAM_BASE + 0x2300u;
+    const uint32_t list_potion = RAM_BASE + 0x2400u;
+    const uint32_t list_ether = RAM_BASE + 0x2500u;
+    const uint32_t list_key_items = RAM_BASE + 0x2600u;
+    const uint32_t list_bicycle = RAM_BASE + 0x2700u;
     uint8_t options[7] = {0};
     uint8_t framebuffer[256u * 192u * 4u] = {0};
     uint8_t framebuffer_2x[512u * 384u * 4u] = {0};
@@ -74,7 +103,10 @@ int main(void)
     uint8_t generic_pause[256u * 192u * 4u] = {0};
     uint8_t generic_top_2x[512u * 384u * 4u] = {0};
     uint8_t generic_bottom[256u * 192u * 4u] = {0};
+    uint8_t list_top_2x[512u * 384u * 4u] = {0};
     unsigned count = 0, cursor = 0;
+    unsigned list_count = 0, list_visible = 0, list_pos = 0;
+    unsigned list_cursor = 0, list_screen = 0;
 
     assert(mkdtemp(directory) != NULL);
     assert(save_store_init(directory) == SAVE_STORE_OK);
@@ -85,7 +117,8 @@ int main(void)
                             SAVE_COMPAT_FLASH_SIZE) == SAVE_STORE_OK);
     free(payload);
 
-    plat_native_menu_init(entry, process_entry, process_sound_entry);
+    plat_native_menu_init(entry, process_entry, process_sound_entry,
+                          list_process_entry);
     mem_w32(task + 0x0Cu, start_menu);
     mem_w32(start_menu + 0x20u, menu_object);
     mem_w16(start_menu + 0x2Au, 1u);
@@ -183,6 +216,64 @@ int main(void)
     /* Uma estrutura/string inválida não deve ativar nem desenhar um menu. */
     mem_w32(no_string + 4u, 0u);
     plat_native_menu_observe(process_sound_entry, basic_menu);
+    assert(!plat_native_menu_is_active());
+
+    /* ListMenu: StringList, janela e offsets reais da decompilação. */
+    mem_w32(list_menu + 0x00u, list_choices);
+    mem_w32(list_menu + 0x0Cu, list_window);
+    mem_w16(list_menu + 0x10u, 5u);        /* cinco entradas */
+    mem_w16(list_menu + 0x12u, 3u);        /* três linhas visíveis */
+    mem_w8(list_menu + 0x14u, 3u);         /* deslocamento de cabeçalho */
+    mem_w8(list_menu + 0x15u, 12u);        /* deslocamento do texto */
+    mem_w8(list_menu + 0x16u, 2u);         /* deslocamento do cursor */
+    mem_w8(list_menu + 0x17u, 2u);         /* yOffset */
+    mem_w16(list_menu + 0x19u, 16u);       /* lineSpacing = 2 */
+    mem_w16(list_menu + 0x28u, 1u);        /* lista já rolada */
+    mem_w16(list_menu + 0x2Au, 1u);        /* cursor na segunda linha */
+
+    mem_w8(list_window + 0x04u, 5u);       /* tela inferior */
+    mem_w8(list_window + 0x05u, 4u);
+    mem_w8(list_window + 0x06u, 5u);
+    mem_w8(list_window + 0x07u, 18u);
+    mem_w8(list_window + 0x08u, 8u);
+
+    write_test_string(list_header, "BAG");
+    write_test_string(list_potion, "POTION");
+    write_test_string(list_ether, "ETHER");
+    write_test_string(list_key_items, "KEY ITEMS");
+    write_test_string(list_bicycle, "BICYCLE");
+    mem_w32(list_choices + 0x00u, list_header);
+    mem_w32(list_choices + 0x04u, 0xFFFFFFFDu); /* MENU_HEADER */
+    mem_w32(list_choices + 0x08u, list_potion);
+    mem_w32(list_choices + 0x0Cu, 1u);
+    mem_w32(list_choices + 0x10u, list_ether);
+    mem_w32(list_choices + 0x14u, 2u);
+    mem_w32(list_choices + 0x18u, list_key_items);
+    mem_w32(list_choices + 0x1Cu, 0xFFFFFFFDu); /* segundo cabeçalho */
+    mem_w32(list_choices + 0x20u, list_bicycle);
+    mem_w32(list_choices + 0x24u, 3u);
+
+    plat_native_menu_observe(list_process_entry, list_menu);
+    assert(plat_native_menu_is_active());
+    assert(plat_native_menu_get_list_state(&list_count, &list_visible,
+                                           &list_pos, &list_cursor,
+                                           &list_screen));
+    assert(list_count == 5u && list_visible == 3u);
+    assert(list_pos == 1u && list_cursor == 1u && list_screen == 1u);
+
+    memset(generic_top, 0, sizeof generic_top);
+    memset(generic_bottom, 0, sizeof generic_bottom);
+    plat_native_menu_render_list(generic_top, 256u, 192u, 1u, 0);
+    plat_native_menu_render_list(generic_bottom, 256u, 192u, 1u, 1);
+    assert(generic_top[((size_t)40u * 256u + 32u) * 4u + 3u] == 0u);
+    assert(generic_bottom[((size_t)40u * 256u + 32u) * 4u + 3u] == 255u);
+
+    plat_native_menu_render_list(list_top_2x, 512u, 384u, 2u, 1);
+    assert(list_top_2x[((size_t)80u * 512u + 64u) * 4u + 3u] == 255u);
+
+    plat_native_menu_advance_frame();
+    assert(plat_native_menu_is_active());
+    plat_native_menu_advance_frame();
     assert(!plat_native_menu_is_active());
 
     /* Reabre o menu de campo após o teste de encerramento anterior. */
