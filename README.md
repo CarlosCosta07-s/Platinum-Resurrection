@@ -91,7 +91,8 @@ sobre o programa.
 | X / Y | S / A |
 | L / R | Q / W |
 | Start / Select | Enter / Backspace ou Shift direito |
-| Tela de toque | Clique do mouse na tela de baixo |
+| Tela de toque | Clique do mouse na tela de baixo ou no painel flutuante |
+| Alternar layout | F10 |
 | Acelerar | Segurar Tab |
 | Tela cheia | F11 |
 
