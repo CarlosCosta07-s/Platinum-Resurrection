@@ -84,7 +84,6 @@ static void fill_rect(SDL_Renderer *renderer, int x, int y, int w, int h,
 static void draw_text(SDL_Renderer *renderer, int x, int y, const char *text,
                       unsigned scale, SDL_Color color)
 {
-    int origin_x = x;
     set_color(renderer, color);
     for (; *text; text++) {
         const uint8_t *glyph = font_glyph(*text);
@@ -108,7 +107,6 @@ static void draw_text(SDL_Renderer *renderer, int x, int y, const char *text,
         }
         x += (int)(6u * scale);
     }
-    (void)origin_x;
 }
 
 static void draw_centered(SDL_Renderer *renderer, int y, const char *text,
@@ -233,7 +231,7 @@ static void draw_menu(SDL_Renderer *renderer, const MenuSlotView views[SLOT_COUN
         draw_centered(renderer, 344, message, 1,
                       (SDL_Color){244, 132, 117, 255});
     } else {
-        draw_centered(renderer, 345, "SETAS / A D: NAVEGAR", 1, muted);
+        draw_centered(renderer, 345, "SETAS / W S: NAVEGAR", 1, muted);
     }
     draw_centered(renderer, 359, "ENTER / A: CONTINUAR", 1, white);
     draw_centered(renderer, 373, "ESC / B: SAIR", 1, muted);

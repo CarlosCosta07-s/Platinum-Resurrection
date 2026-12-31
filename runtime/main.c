@@ -160,7 +160,7 @@ static int initial_save_slot(unsigned *slot)
         return 1;
     }
     selected = strtoul(value, &end, 10);
-    if (end == value || *end != '\\0' || selected < 1 || selected > 4)
+    if (end == value || *end != '\0' || selected < 1 || selected > 4)
         return 0;
     *slot = (unsigned)selected;
     return 1;
@@ -213,7 +213,7 @@ int main(int argc, char **argv)
             fail(0, "O slot selecionado não pôde ser carregado. Verifique os arquivos de save.");
             return 2;
         }
-        printf("[save] slot manual %u selecionado.\\n", selected_slot);
+        printf("[save] slot manual %u selecionado.\n", selected_slot);
     }
 
     g3d_hw_reset();                /* FIFO, registradores e rasterizador 3D */
