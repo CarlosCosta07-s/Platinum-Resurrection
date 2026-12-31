@@ -359,6 +359,81 @@ static u32 count_drawn_pixels(const G3dTarget *target)
     return count;
 }
 
+static void make_depth_triangle(G3dVertex tri[3], fx32 z,
+                                 u8 r, u8 g, u8 b)
+{
+    tri[0].x = -FX32_ONE;
+    tri[0].y = -FX32_ONE;
+    tri[1].x = FX32_ONE;
+    tri[1].y = -FX32_ONE;
+    tri[2].x = 0;
+    tri[2].y = FX32_ONE;
+
+    for (u32 i = 0; i < 3u; i++) {
+        tri[i].z = z;
+        tri[i].w = FX32_ONE;
+        tri[i].r = r;
+        tri[i].g = g;
+        tri[i].b = b;
+    }
+}
+
+static int test_depth_ordering(void)
+{
+    G3dTarget target;
+    G3dVertex far_tri[3] = { 0 };
+    G3dVertex near_tri[3] = { 0 };
+    G3dVertex equal_tri[3] = { 0 };
+    const u32 attr = 0x001F00C0u; /* opaque, draw both faces */
+    const u32 center = (G3D_SCREEN_H / 2u * G3D_SCREEN_W + G3D_SCREEN_W / 2u) * 4u;
+    int result = 1;
+
+    if (g3d_target_init(&target, G3D_SCREEN_W, G3D_SCREEN_H) != 0) {
+        fprintf(stderr, "depth test: could not allocate render target\\n");
+        return 1;
+    }
+
+    make_depth_triangle(far_tri, (FX32_ONE * 3) / 4, 255u, 0u, 0u);
+    make_depth_triangle(near_tri, FX32_ONE / 4, 0u, 0u, 255u);
+    make_depth_triangle(equal_tri, FX32_ONE / 4, 0u, 255u, 0u);
+
+    /* A nearer opaque polygon must win regardless of submission order. */
+    g3d_target_clear(&target, 0u, 0u, 0u, 255u);
+    g3d_raster_polygon(&target, far_tri, 3u, attr, 0u, NULL);
+    g3d_raster_polygon(&target, near_tri, 3u, attr, 0u, NULL);
+    if (target.rgba[center] != 0u || target.rgba[center + 1u] != 0u ||
+        target.rgba[center + 2u] != 255u) {
+        fprintf(stderr, "depth test: nearer polygon lost when drawn second\\n");
+        goto done;
+    }
+
+    g3d_target_clear(&target, 0u, 0u, 0u, 255u);
+    g3d_raster_polygon(&target, near_tri, 3u, attr, 0u, NULL);
+    g3d_raster_polygon(&target, far_tri, 3u, attr, 0u, NULL);
+    if (target.rgba[center] != 0u || target.rgba[center + 1u] != 0u ||
+        target.rgba[center + 2u] != 255u) {
+        fprintf(stderr, "depth test: farther polygon overwrote nearer polygon\\n");
+        goto done;
+    }
+
+    /* Equal depth is strict by default: the first polygon remains visible. */
+    g3d_target_clear(&target, 0u, 0u, 0u, 255u);
+    g3d_raster_polygon(&target, near_tri, 3u, attr, 0u, NULL);
+    g3d_raster_polygon(&target, equal_tri, 3u, attr, 0u, NULL);
+    if (target.rgba[center] != 0u || target.rgba[center + 1u] != 0u ||
+        target.rgba[center + 2u] != 255u) {
+        fprintf(stderr, "depth test: coincident polygon overwrote the first one\\n");
+        goto done;
+    }
+
+    puts("G3D opaque depth ordering test: PASS");
+    result = 0;
+
+done:
+    g3d_target_free(&target);
+    return result;
+}
+
 static int test_far_plane_clipping(void)
 {
     G3dTarget target;
@@ -439,7 +514,7 @@ int main(void)
     const u8 *frame;
     const u8 clear_rgb[3] = {32u, 65u, 98u};
 
-    if (test_far_plane_clipping() != 0) {
+    if (test_far_plane_clipping() != 0 || test_depth_ordering() != 0) {
         return 1;
     }
     memcpy(scene, commands, sizeof(commands));
