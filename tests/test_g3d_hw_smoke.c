@@ -15,6 +15,8 @@
 #include "hw3d.h"
 
 static u8 g_io[0x10000];
+static u8 g_texture_vram[0x80000];
+static u8 g_palette_vram[0x18000];
 static u32 g_hook_lo, g_hook_hi;
 static BwIoAccessHook g_access_hook;
 
@@ -75,10 +77,19 @@ u32 bw_ds_addr_of(const void *host)
 
 u8 *bw_vram_slot(int kind, u32 offset, u32 *contig_out)
 {
-    (void)kind;
-    (void)offset;
+    u8 *base = NULL;
+    u32 capacity = 0;
+    if (kind == BW_VSLOT_TEX) {
+        base = g_texture_vram;
+        capacity = sizeof(g_texture_vram);
+    } else if (kind == BW_VSLOT_TEXPAL) {
+        base = g_palette_vram;
+        capacity = sizeof(g_palette_vram);
+    }
     if (contig_out != NULL) *contig_out = 0;
-    return NULL; /* this test deliberately uses untextured geometry */
+    if (base == NULL || offset >= capacity) return NULL;
+    if (contig_out != NULL) *contig_out = capacity - offset;
+    return base + offset;
 }
 
 s32 g2d_sin_fx(u16 angle)
@@ -141,6 +152,96 @@ static u32 pack_commands(u8 *out, const TestCmd *cmds, u32 count)
 static u32 vertex_xy(s32 x, s32 y)
 {
     return ((u32)x & 0xFFFFu) | (((u32)y & 0xFFFFu) << 16);
+}
+
+static int run_textured_quad(void)
+{
+    static const u32 clear_color =
+        4u | (8u << 5) | (12u << 10) | (31u << 16);
+    static const u32 polygon_attr = 0x001F00C0u;
+    static const u32 teximage_param = (3u << 16) | (3u << 26); /* repeat, 8x8, PAL16 */
+    static const TestCmd commands[] = {
+        {0x10u, 1u, {0u, 0u}},
+        {0x15u, 0u, {0u, 0u}},
+        {0x10u, 1u, {2u, 0u}},
+        {0x15u, 0u, {0u, 0u}},
+        {0x29u, 1u, {polygon_attr, 0u}},
+        {0x2Au, 1u, {teximage_param, 0u}},
+        {0x2Bu, 1u, {0u, 0u}},
+        {0x20u, 1u, {0x7FFFu, 0u}},
+        {0x40u, 1u, {1u, 0u}}, /* quads */
+        {0x22u, 1u, {0u, 0u}},
+        {0x23u, 2u, {0u, 0u}},
+        {0x22u, 1u, {256u, 0u}},
+        {0x23u, 2u, {0u, 0u}},
+        {0x22u, 1u, {256u, 256u}},
+        {0x23u, 2u, {0u, 0u}},
+        {0x22u, 1u, {0u, 256u}},
+        {0x23u, 2u, {0u, 0u}},
+        {0x41u, 0u, {0u, 0u}},
+        {0x50u, 1u, {0u, 0u}}
+    };
+    TestCmd scene[sizeof(commands) / sizeof(commands[0])];
+    u8 stream[512];
+    u32 length, i, covered = 0, unique = 0;
+    u32 colors[64];
+    const u8 *frame;
+    const u8 clear_rgb[3] = {32u, 65u, 98u};
+
+    memset(g_texture_vram, 0, sizeof(g_texture_vram));
+    memset(g_palette_vram, 0, sizeof(g_palette_vram));
+    for (i = 0; i < 32u; i++)
+        g_texture_vram[i] = (u8)(i * 37u + 11u);
+    for (i = 0; i < 16u; i++) {
+        u16 color = (u16)((i * 2u) & 31u)
+                  | (u16)(((31u - i) & 31u) << 5)
+                  | (u16)(((i * 5u) & 31u) << 10);
+        bw_wr16(g_palette_vram + i * 2u, color);
+    }
+
+    memcpy(scene, commands, sizeof(commands));
+    scene[10].p[0] = vertex_xy(-FX32_ONE, -FX32_ONE);
+    scene[10].p[1] = 0u;
+    scene[12].p[0] = vertex_xy(FX32_ONE, -FX32_ONE);
+    scene[12].p[1] = 0u;
+    scene[14].p[0] = vertex_xy(FX32_ONE, FX32_ONE);
+    scene[14].p[1] = 0u;
+    scene[16].p[0] = vertex_xy(-FX32_ONE, FX32_ONE);
+    scene[16].p[1] = 0u;
+
+    memset(g_io, 0, sizeof(g_io));
+    g3d_hw_reset();
+    bw_io_write16(G3D_HW_DISP3DCNT, 0x0009u);
+    bw_io_write32(G3D_HW_CLEAR_COLOR, clear_color);
+    bw_io_write16(G3D_HW_CLEAR_DEPTH, 0x7FFFu);
+
+    length = pack_commands(stream, scene, (u32)(sizeof(scene) / sizeof(scene[0])));
+    for (i = 0; i < length; i += 4u)
+        write32(G3D_HW_GXFIFO, bw_rd32(stream + i));
+    g3d_hw_flush();
+
+    frame = g3d_hw_frame();
+    if (g3d_hw_frame_count() != 1u || frame == NULL) {
+        fprintf(stderr, "textured GX list did not produce a frame\n");
+        return 1;
+    }
+    for (i = 0; i < G3D_SCREEN_W * G3D_SCREEN_H; i++) {
+        const u8 *pixel = frame + i * 4u;
+        u32 key, j;
+        int seen = 0;
+        if (pixel[0] == clear_rgb[0] && pixel[1] == clear_rgb[1] && pixel[2] == clear_rgb[2])
+            continue;
+        covered++;
+        key = ((u32)pixel[0] << 16) | ((u32)pixel[1] << 8) | pixel[2];
+        for (j = 0; j < unique; j++) if (colors[j] == key) { seen = 1; break; }
+        if (!seen && unique < sizeof(colors) / sizeof(colors[0])) colors[unique++] = key;
+    }
+    if (covered < 4000u || unique < 4u) {
+        fprintf(stderr, "textured quad: %u covered pixels, %u unique colours\n", covered, unique);
+        return 1;
+    }
+    printf("G3D texture smoke test: PASS (%u pixels, %u colours)\n", covered, unique);
+    return 0;
 }
 
 int main(void)
@@ -209,5 +310,5 @@ int main(void)
 
     printf("G3D hardware smoke test: PASS (%u changed pixels, %u frame)\n",
            covered, g3d_hw_frame_count());
-    return 0;
+    return run_textured_quad();
 }
