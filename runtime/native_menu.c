@@ -989,7 +989,7 @@ static void draw_native_bag_menu(uint8_t *rgba, unsigned width,
         if (amount >= 100u) number[digits++] = (char)('0' + (amount / 100u) % 10u);
         if (amount >= 10u) number[digits++] = (char)('0' + (amount / 10u) % 10u);
         number[digits++] = (char)('0' + amount % 10u);
-        number[digits] = '\\0';
+        number[digits] = '\0';
         draw_text_in_rect(rgba, width, height, scale, 213, 11,
                           number, (Color){195, 213, 222},
                           210, 9, 34, 11);
