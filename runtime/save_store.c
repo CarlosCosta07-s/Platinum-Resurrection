@@ -384,7 +384,7 @@ SaveStoreResult save_store_write(SaveStoreSlot slot, const void *payload, size_t
     char temporary[SAVE_STORE_PATH_MAX];
     SaveStoreInfo primary_info, backup_info;
     SaveStoreResult primary_result, backup_result;
-    uint64_t generation = 1;
+    uint64_t generation = 0;
 
     if (!valid_slot(slot) || !store_directory[0] || (!payload && size))
         return SAVE_STORE_INVALID;
