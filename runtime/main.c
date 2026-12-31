@@ -225,7 +225,8 @@ int main(int argc, char **argv)
     hle_init();
     plat_native_menu_init(sym_addr("StartMenu_Main"),
                           sym_addr("Menu_ProcessInput"),
-                          sym_addr("Menu_ProcessInputWithSound"));
+                          sym_addr("Menu_ProcessInputWithSound"),
+                          sym_addr("ListMenu_ProcessInput"));
     if (!sym_addr("StartMenu_Main"))
         fprintf(stderr, "[ui] símbolo StartMenu_Main ausente; substituição do menu de pausa desativada.\n");
     if (!sym_addr("Menu_ProcessInput") && !sym_addr("Menu_ProcessInputWithSound"))
