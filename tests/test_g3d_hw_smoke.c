@@ -781,6 +781,78 @@ done:
     return result;
 }
 
+static void set_clip_axis(G3dVertex *vertex, int axis, fx32 value)
+{
+    if (axis == 0) {
+        vertex->x = value;
+    } else {
+        vertex->y = value;
+    }
+}
+
+static int test_one_frustum_side(G3dTarget *target, const char *label,
+                                 int axis, int side, u32 outside_vertex)
+{
+    G3dVertex tri[3] = { 0 };
+    const fx32 outside = side < 0 ? -2 * FX32_ONE : 2 * FX32_ONE;
+    u32 full, clipped;
+
+    make_depth_triangle(tri, FX32_ONE / 4, 255u, 255u, 255u);
+    g3d_target_clear(target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(target, tri, 3u, 0x001F00C0u, 0u, NULL);
+    full = count_drawn_pixels(target);
+    if (full == 0u) {
+        fprintf(stderr, "%s clipping test: baseline triangle was invisible\n", label);
+        return 1;
+    }
+
+    for (u32 i = 0; i < 3u; i++)
+        set_clip_axis(&tri[i], axis, outside);
+    g3d_target_clear(target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(target, tri, 3u, 0x001F00C0u, 0u, NULL);
+    if (count_drawn_pixels(target) != 0u) {
+        fprintf(stderr, "%s clipping test: fully outside triangle was drawn\n", label);
+        return 1;
+    }
+
+    make_depth_triangle(tri, FX32_ONE / 4, 255u, 255u, 255u);
+    set_clip_axis(&tri[outside_vertex], axis, outside);
+    g3d_target_clear(target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(target, tri, 3u, 0x001F00C0u, 0u, NULL);
+    clipped = count_drawn_pixels(target);
+    if (clipped == 0u || clipped >= full) {
+        fprintf(stderr, "%s clipping test: clipped coverage %u, full coverage %u\n",
+                label, clipped, full);
+        return 1;
+    }
+    return 0;
+}
+
+static int test_side_frustum_clipping(void)
+{
+    G3dTarget target;
+    int result = 1;
+
+    if (g3d_target_init(&target, G3D_SCREEN_W, G3D_SCREEN_H) != 0) {
+        fprintf(stderr, "side clipping test: could not allocate render target\n");
+        return 1;
+    }
+
+    if (test_one_frustum_side(&target, "left", 0, -1, 0u) != 0 ||
+        test_one_frustum_side(&target, "right", 0, 1, 1u) != 0 ||
+        test_one_frustum_side(&target, "top", 1, 1, 2u) != 0 ||
+        test_one_frustum_side(&target, "bottom", 1, -1, 0u) != 0) {
+        goto done;
+    }
+
+    puts("G3D side frustum clipping test: PASS");
+    result = 0;
+
+done:
+    g3d_target_free(&target);
+    return result;
+}
+
 static int test_near_plane_clipping(void)
 {
     G3dTarget target;
@@ -921,7 +993,8 @@ int main(void)
     const u8 *frame;
     const u8 clear_rgb[3] = {32u, 65u, 98u};
 
-    if (test_polygon_culling() != 0 || test_near_plane_clipping() != 0 ||
+    if (test_side_frustum_clipping() != 0 || test_polygon_culling() != 0 ||
+        test_near_plane_clipping() != 0 ||
         test_far_plane_clipping() != 0 ||
         test_depth_ordering() != 0 ||
         test_alpha_blending() != 0 || test_translucent_sorting() != 0 ||
