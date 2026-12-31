@@ -351,6 +351,6 @@ int main(void)
         assert(save_compat_active_slot() == 1u);
     }
 
-    puts("Native Platinum redesigned menu and save-center tests: PASS");
+    puts("Native Platinum menus, Bag interface and save-center tests: PASS");
     return 0;
 }
