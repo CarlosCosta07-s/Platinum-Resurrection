@@ -104,6 +104,8 @@ Se o jogo parar em algo que o port não suporta, ele grava `platinum-erro.txt`.
 pip install unicorn
 python3 tests/test_diff.py --extract extract
 python3 tools/check_3d_assets.py sua_rom.nds
+cc -std=c11 -Wall -Wextra -Werror -Iruntime runtime/ui.c tests/test_ui.c -o test_ui
+./test_ui
 ```
 
 `check_3d_assets.py` lê a ROM sem extrair nem copiar seu conteúdo: valida a
@@ -116,7 +118,7 @@ visual do mapa real com a ROM.
 
 Variáveis de ambiente: `PLAT_HEADLESS=1` roda sem janela (o argumento numérico
 limita os desvios); `PLAT_SHOTS=pasta` e `PLAT_EVERY=n` gravam as telas em PNG;
-`PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro;
+`PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro; `PLAT_LAYOUT=single` inicia no modo de uma tela;
 `PLAT_TRACE=1` lista as funções executadas; `PLAT_FPS=1` mostra a velocidade.
 
 ## Licença
@@ -130,6 +132,7 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `tools/` extração da ROM, símbolos e compilação
 - `recompiler/` tradutor ARM/Thumb para C
 - `runtime/` CPU, despachante, memória e integração do hardware 3D
+- `runtime/ui.c`, `runtime/ui.h` compositor inicial do modo de uma tela
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos
 - `tests/` comparação com Unicorn e teste sintético do hardware 3D
 - `tools/check_3d_assets.py` valida os modelos/texturas da ROM local
