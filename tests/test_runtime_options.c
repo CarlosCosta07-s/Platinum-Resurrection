@@ -22,10 +22,29 @@ void g3d_hw_set_scale(u32 scale)
     last_scale = scale;
 }
 
-static void identity(G3dMtx *m)
+static void fill_projection(G3dMtx *m)
 {
-    memset(m, 0, sizeof(*m));
-    m->m[0] = m->m[5] = m->m[10] = m->m[15] = FX32_ONE;
+    unsigned row;
+
+    for (row = 0; row < 4u; row++) {
+        m->m[row * 4u] = (fx32)(row + 1u) * FX32_ONE;
+        m->m[row * 4u + 1u] = (fx32)(row + 5u) * FX32_ONE;
+        m->m[row * 4u + 2u] = (fx32)(row + 9u) * FX32_ONE;
+        m->m[row * 4u + 3u] = (fx32)(row + 13u) * FX32_ONE;
+    }
+}
+
+static void assert_projection_scaled(const G3dMtx *m,
+                                     fx32 horizontal, fx32 vertical)
+{
+    unsigned row;
+
+    for (row = 0; row < 4u; row++) {
+        assert(m->m[row * 4u] == (fx32)(row + 1u) * horizontal);
+        assert(m->m[row * 4u + 1u] == (fx32)(row + 5u) * vertical);
+        assert(m->m[row * 4u + 2u] == (fx32)(row + 9u) * FX32_ONE);
+        assert(m->m[row * 4u + 3u] == (fx32)(row + 13u) * FX32_ONE);
+    }
 }
 
 int main(void)
@@ -36,32 +55,42 @@ int main(void)
     plat_camera_init();
     plat_camera_apply(1);
     assert(invalidations == 1);
-    identity(&clip);
+
+    fill_projection(&clip);
     plat_camera_adjust_clip(&clip);
-    assert(clip.m[0] == 3072 && clip.m[5] == 4096);
-    assert(clip.m[10] == 4096 && clip.m[15] == 4096);
+    assert_projection_scaled(&clip, 3072, 4096);
+    plat_camera_adjust_clip(NULL);
 
     plat_camera_cycle();
     plat_camera_apply(1);
     assert(invalidations == 2);
-    identity(&clip);
+    fill_projection(&clip);
     plat_camera_adjust_clip(&clip);
-    assert(clip.m[0] == 2765 && clip.m[5] == 3686);
+    assert_projection_scaled(&clip, 2765, 3686);
 
     plat_camera_cycle();
     plat_camera_apply(1);
     assert(invalidations == 3);
-    identity(&clip);
+    fill_projection(&clip);
     plat_camera_adjust_clip(&clip);
-    assert(clip.m[0] == 3379 && clip.m[5] == 4506);
+    assert_projection_scaled(&clip, 3379, 4506);
 
     plat_camera_apply(0);
     assert(invalidations == 4);
-    identity(&clip);
+    fill_projection(&clip);
     plat_camera_adjust_clip(&clip);
-    assert(clip.m[0] == FX32_ONE && clip.m[5] == FX32_ONE);
+    assert_projection_scaled(&clip, FX32_ONE, FX32_ONE);
     plat_camera_apply(0);
     assert(invalidations == 4);
+
+    /* Um valor inválido deve voltar ao preset padrão, sem estado residual. */
+    assert(setenv("PLAT_CAMERA", "not-a-preset", 1) == 0);
+    plat_camera_init();
+    plat_camera_apply(1);
+    assert(invalidations == 5);
+    fill_projection(&clip);
+    plat_camera_adjust_clip(&clip);
+    assert_projection_scaled(&clip, 3072, 4096);
 
     assert(setenv("PLAT_3D_SCALE", "2", 1) == 0);
     plat_quality_init();
@@ -72,6 +101,12 @@ int main(void)
     assert(plat_quality_scale() == 2 && last_scale == 2);
 
     assert(setenv("PLAT_3D_SCALE", "99", 1) == 0);
+    plat_quality_init();
+    assert(plat_quality_scale() == 1 && last_scale == 1);
+    assert(setenv("PLAT_3D_SCALE", "2junk", 1) == 0);
+    plat_quality_init();
+    assert(plat_quality_scale() == 1 && last_scale == 1);
+    assert(setenv("PLAT_3D_SCALE", "", 1) == 0);
     plat_quality_init();
     assert(plat_quality_scale() == 1 && last_scale == 1);
 
