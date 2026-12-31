@@ -1175,6 +1175,7 @@ static int add_quad(const s32 clip[4][4], const s32 st[4][2], const u8 *rgba, u3
     p->teximage = teximage;             /* (only its repeat bits count: the picture is the snapshot's own) */
     p->pltt_base = 0;
     p->tag = 0;
+    p->viewport = G3D_VIEWPORT_FULL;
     s->poly_tex[s->n_polys] = (s32)s->n_tex;
     s->n_verts += 4u;
     s->n_idx += 4u;

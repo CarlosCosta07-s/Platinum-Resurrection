@@ -427,6 +427,80 @@ static int test_viewport_clipping(void)
     return 0;
 }
 
+static int snapshot_quad_added;
+static int snapshot_quad_viewport_ok;
+
+static void test_snapshot_backdrop(G3dBackdrop *out)
+{
+    static const s32 clip[4][4] = {
+        { -FX32_ONE,  FX32_ONE, 0, FX32_ONE },
+        {  FX32_ONE,  FX32_ONE, 0, FX32_ONE },
+        {  FX32_ONE, -FX32_ONE, 0, FX32_ONE },
+        { -FX32_ONE, -FX32_ONE, 0, FX32_ONE }
+    };
+    static const u8 rgba[4] = { 255u, 255u, 255u, 255u };
+
+    (void)out;
+    snapshot_quad_added =
+        g3d_hw_snapshot_add_quad(clip, rgba, 1u, 1u) == 0;
+}
+
+static void test_snapshot_capture(const G3dSnapshot *snapshot)
+{
+    const G3dPoly *poly;
+
+    if (!snapshot_quad_added || snapshot == NULL || snapshot->n_polys == 0u) {
+        return;
+    }
+    poly = &snapshot->polys[snapshot->n_polys - 1u];
+    snapshot_quad_viewport_ok =
+        poly->count == 4u && poly->viewport == G3D_VIEWPORT_FULL;
+}
+
+static int test_snapshot_quad_viewport(void)
+{
+    static const TestCmd commands[] = {
+        {0x50u, 1u, {0u, 0u}}
+    };
+    u8 stream[16];
+    u32 length, i;
+
+    snapshot_quad_added = 0;
+    snapshot_quad_viewport_ok = 0;
+
+    g3d_hw_reset();
+    g3d_hw_snapshot_enable(1);
+    g3d_hw_set_backdrop_hook(test_snapshot_backdrop);
+    g3d_hw_set_snapshot_hook(test_snapshot_capture);
+    bw_io_write16(G3D_HW_DISP3DCNT, 0x0009u);
+    bw_io_write32(G3D_HW_CLEAR_COLOR,
+                  4u | (8u << 5) | (12u << 10) | (31u << 16));
+    bw_io_write16(G3D_HW_CLEAR_DEPTH, 0x7FFFu);
+
+    length = pack_commands(stream, commands,
+                           (u32)(sizeof(commands) / sizeof(commands[0])));
+    for (i = 0; i < length; i += 4u) {
+        write32_raw(G3D_HW_GXFIFO, bw_rd32(stream + i));
+    }
+    g3d_hw_flush();
+
+    g3d_hw_set_backdrop_hook(NULL);
+    g3d_hw_set_snapshot_hook(NULL);
+    g3d_hw_snapshot_enable(0);
+
+    if (g3d_hw_frame_count() != 1u || !snapshot_quad_added ||
+        !snapshot_quad_viewport_ok) {
+        fprintf(stderr,
+                "snapshot quad viewport: frames %u, added %d, full viewport %d\n",
+                g3d_hw_frame_count(), snapshot_quad_added,
+                snapshot_quad_viewport_ok);
+        return 1;
+    }
+
+    puts("G3D snapshot quad viewport test: PASS");
+    return 0;
+}
+
 static u32 count_drawn_pixels(const G3dTarget *target)
 {
     u32 count = 0;
@@ -1123,7 +1197,8 @@ int main(void)
 
     printf("G3D hardware smoke test: PASS (%u changed pixels, %u frame)\n",
            covered, g3d_hw_frame_count());
-    if (test_viewport_clipping() != 0) {
+    if (test_viewport_clipping() != 0 ||
+        test_snapshot_quad_viewport() != 0) {
         return 1;
     }
     return run_textured_quad();
