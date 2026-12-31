@@ -1045,21 +1045,72 @@ static void draw_native_bag_menu(uint8_t *rgba, unsigned width,
             fill_rect(rgba, width, height, scale, 127, y + 2, 2,
                       row_step > 4 ? row_step - 4 : 1, gold);
         }
-        draw_text_in_rect(rgba, width, height, scale, 133, y + 1,
-                          menu->labels[i], is_selected ? ink : muted,
-                          132, y, 91, row_step);
-        if (menu->has_item[i]) {
-            char count[8];
-            unsigned amount = menu->quantities[i];
-            unsigned digits = 0;
-            count[digits++] = 'X';
-            if (amount >= 100u) count[digits++] = (char)('0' + (amount / 100u) % 10u);
-            if (amount >= 10u) count[digits++] = (char)('0' + (amount / 10u) % 10u);
-            count[digits++] = (char)('0' + amount % 10u);
-            count[digits] = '\0';
-            draw_text_in_rect(rgba, width, height, scale, 224, y + 1,
-                              count, is_selected ? ink : muted,
-                              223, y, 21, row_step);
+        {
+            unsigned item = menu->item_ids[i];
+            unsigned name_x = 133u;
+            unsigned name_width = 88u;
+            char item_code[8];
+            unsigned code_length = 0u;
+            int show_quantity = 1;
+
+            /*
+             * Platinum's item list reserves a number column for TMs/HMs and
+             * berries. Preserve the special HM rule: HMs have no quantity.
+             * Generated item IDs are verified against pret's generated/items.txt.
+             */
+            if (menu->has_item[i] && menu->pocket_type == 3u &&
+                item >= 328u && item <= 427u) {
+                unsigned number;
+                if (item >= 420u) {
+                    item_code[code_length++] = 'H';
+                    item_code[code_length++] = 'M';
+                    number = item - 419u;
+                    show_quantity = 0;
+                } else {
+                    item_code[code_length++] = 'T';
+                    item_code[code_length++] = 'M';
+                    number = item - 327u;
+                }
+                item_code[code_length++] = (char)('0' + (number / 10u) % 10u);
+                item_code[code_length++] = (char)('0' + number % 10u);
+                name_x = 155u;
+                name_width = 66u;
+            } else if (menu->has_item[i] && menu->pocket_type == 4u &&
+                       item >= 149u && item < 213u) {
+                unsigned number = item - 148u;
+                item_code[code_length++] = (char)('0' + (number / 10u) % 10u);
+                item_code[code_length++] = (char)('0' + number % 10u);
+                name_x = 148u;
+                name_width = 73u;
+            } else if (menu->pocket_type == 7u) {
+                show_quantity = 0;
+            }
+
+            if (code_length != 0u) {
+                item_code[code_length] = '\0';
+                draw_text_in_rect(rgba, width, height, scale, 128, y + 1,
+                                  item_code, is_selected ? ink : muted,
+                                  127, y, name_x - 130u, row_step);
+            }
+
+            draw_text_in_rect(rgba, width, height, scale, (int)name_x, y + 1,
+                              menu->labels[i], is_selected ? ink : muted,
+                              (int)name_x - 1, y,
+                              (int)name_width, row_step);
+
+            if (menu->has_item[i] && show_quantity) {
+                char count[8];
+                unsigned amount = menu->quantities[i];
+                unsigned digits = 0;
+                count[digits++] = 'X';
+                if (amount >= 100u) count[digits++] = (char)('0' + (amount / 100u) % 10u);
+                if (amount >= 10u) count[digits++] = (char)('0' + (amount / 10u) % 10u);
+                count[digits++] = (char)('0' + amount % 10u);
+                count[digits] = '\0';
+                draw_text_in_rect(rgba, width, height, scale, 224, y + 1,
+                                  count, is_selected ? ink : muted,
+                                  223, y, 21, row_step);
+            }
         }
     }
 
