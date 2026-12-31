@@ -92,9 +92,9 @@ void video_frame(unsigned long frame)
     const char *dir = getenv("PLAT_SHOTS"), *every = getenv("PLAT_EVERY");
     unsigned long step = every ? strtoul(every, 0, 10) : 600;
     int shot = dir && step && frame % step == 0;
+    g3d_hw_flush();                 /* o FIFO também avança no modo headless */
     if (!shot && !window_active()) return;
     uint32_t unsupported[2] = { 0, 0 };
-    g3d_hw_flush();                 /* resolve o último comando GX antes do quadro */
     if (g2d_hw_render_dsmem(g3d_hw_frame(), screens[0], screens[1], unsupported)) return;
     if (shot) {
         char path[1024];
