@@ -79,3 +79,10 @@ jobs:
           gcc -std=c11 -O2 -Wall -Wextra -Werror \
             -Iruntime runtime/ui.c tests/test_ui.c -o build/test-ui
           ./build/test-ui
+      - name: Compile and run project-owned profiler tests
+        run: |
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror \
+            $(pkg-config --cflags sdl2) \
+            -Ithird_party/eidos/engine/frame \
+            runtime/profiler.c tests/test_profiler.c -o build/test-profiler
+          ./build/test-profiler
