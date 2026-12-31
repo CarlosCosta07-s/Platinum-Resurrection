@@ -94,29 +94,66 @@ done:
     free(out);
 }
 
+#define MAX_RENDER_SCALE 2u
+#define MAX_SCREEN_W (256u * MAX_RENDER_SCALE)
+#define MAX_SCREEN_H (192u * MAX_RENDER_SCALE)
+
+static uint8_t stacked_screens[MAX_SCREEN_W * MAX_SCREEN_H * 2u * 4u];
+
+static void stack_screens(const uint8_t *top, const uint8_t *bottom,
+                          unsigned width, unsigned height)
+{
+    size_t row_bytes = (size_t)width * 4u;
+    unsigned y;
+
+    for (y = 0; y < height; y++) {
+        memcpy(stacked_screens + (size_t)y * row_bytes,
+               top + (size_t)y * row_bytes, row_bytes);
+        memcpy(stacked_screens + (size_t)(height + y) * row_bytes,
+               bottom + (size_t)y * row_bytes, row_bytes);
+    }
+}
+
 void video_frame(unsigned long frame)
 {
-    static uint8_t screens[2][256 * 192 * 4];
+    static uint8_t top[MAX_SCREEN_W * MAX_SCREEN_H * 4u];
+    static uint8_t bottom[MAX_SCREEN_W * MAX_SCREEN_H * 4u];
     const char *dir = getenv("PLAT_SHOTS"), *every = getenv("PLAT_EVERY");
     unsigned long step = every ? strtoul(every, 0, 10) : 600;
+    unsigned scale = g3d_hw_frame_scale();
+    unsigned width, height;
     int shot = dir && step && frame % step == 0;
+
     g3d_hw_flush();                 /* o FIFO também avança no modo headless */
     if (!shot && !window_active()) return;
+    if (scale < 1u || scale > MAX_RENDER_SCALE) scale = 1u;
+
+    width = 256u * scale;
+    height = 192u * scale;
     uint32_t unsupported[2] = { 0, 0 };
-    if (g2d_hw_render_dsmem(g3d_hw_frame(), screens[0], screens[1], unsupported)) return;
+    if (g2d_hw_render_dsmem_scaled(scale, g3d_hw_frame(), top, bottom,
+                                   unsupported)) return;
+
     if (shot) {
         char path[1024];
+        stack_screens(top, bottom, width, height);
         snprintf(path, sizeof path, "%s/quadro%06lu.png", dir, frame);
-        write_png(path, screens[0], 256, 384);   /* tela de cima e de baixo */
+        write_png(path, stacked_screens, width, height * 2u);
     }
+
     if (window_active()) {
         if (plat_ui_single_enabled()) {
-            int width, height, tx, ty, tw, th;
-            const uint8_t *composed = plat_ui_compose(screens[0], screens[1],
-                                                       &width, &height, &tx, &ty, &tw, &th);
-            if (composed) window_frame_ex(composed, width, height, tx, ty, tw, th);
+            int out_w, out_h, tx, ty, tw, th;
+            const uint8_t *composed = plat_ui_compose(top, bottom, scale,
+                                                       &out_w, &out_h,
+                                                       &tx, &ty, &tw, &th);
+            if (composed) {
+                window_frame_ex(composed, out_w, out_h, tx, ty, tw, th);
+            }
         } else {
-            window_frame(screens[0]);
+            stack_screens(top, bottom, width, height);
+            window_frame_ex(stacked_screens, (int)width, (int)(height * 2u),
+                            0, (int)height, (int)width, (int)height);
         }
     }
 }
