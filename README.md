@@ -25,6 +25,17 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade |
 | Som, save | falta |
 
+
+### Modo de uma tela (experimental)
+
+A primeira etapa do modo unificado está integrada ao compositor de vídeo. Ela apresenta a tela superior como área principal em uma janela 16:9, mantém a proporção 4:3 do cenário e usa uma cópia escurecida da própria cena para preencher as laterais. A tela inferior fica em um painel flutuante, e os cliques nesse painel são convertidos para as coordenadas de toque originais do DS.
+
+- **F10:** alterna entre o layout tradicional de duas telas e o modo de uma tela.
+- **`PLAT_LAYOUT=single`:** inicia diretamente no modo de uma tela.
+- **`PLAT_LAYOUT=ds`:** inicia no layout tradicional.
+
+Este é somente o primeiro estágio da mecânica: o painel ainda mostra a tela inferior original do jogo. Os menus redesenhados, a identificação de cenas específicas de Platinum e a ampliação real do campo de visão 3D ainda precisam ser implementados. O modo tradicional permanece disponível como fallback.
+
 ### O que ainda é de mentira
 
 O ARM7 não é executado. Energia, chip de save, Wi-Fi e som respondem com
