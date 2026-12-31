@@ -158,6 +158,8 @@ typedef struct G3dMtxStack {
  * through a generation count and rebuild their clip matrix.
  */
 void  g3d_mtx_set_view_scale(fx32 kx, fx32 ky);
+/* Invalidate derived clip matrices after a port-owned camera change. */
+void  g3d_mtx_view_invalidate(void);
 /* The view moved sideways by sx (fx32, in the clip space's -1..1 units after the scale): a wide screen's
  * camera stopped at a map edge (sdk/map_edges.c).  0: centred. */
 void  g3d_mtx_set_view_shift(fx32 sx);
