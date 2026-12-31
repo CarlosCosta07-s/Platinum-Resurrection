@@ -325,7 +325,8 @@ int main(void)
     assert(bag_frame[((size_t)70u * 256u + 70u) * 4u + 3u] == 0u);
     memset(generic_bottom, 0, sizeof generic_bottom);
     plat_native_menu_render_list(generic_bottom, 256u, 192u, 1u, 1);
-    assert(generic_bottom[((size_t)12u * 256u + 12u) * 4u + 3u] == 0u);
+    assert(generic_bottom[((size_t)12u * 256u + 12u) * 4u + 3u] == 255u);
+    assert(generic_bottom[((size_t)70u * 256u + 128u) * 4u + 3u] == 255u);
 
     plat_native_menu_advance_frame();
     plat_native_menu_advance_frame();
