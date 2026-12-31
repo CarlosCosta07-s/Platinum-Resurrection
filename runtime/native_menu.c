@@ -38,6 +38,21 @@
 #define ROW_HEIGHT 24
 #define MAX_STANDARD_OPTIONS 16u
 #define MAX_STANDARD_LABEL 24u
+#define MAX_LIST_MENU_VISIBLE 24u
+#define MAX_LIST_MENU_LABEL 40u
+#define LIST_MENU_STRUCT_SIZE 0x34u
+#define LIST_MENU_CHOICES_OFFSET 0x00u
+#define LIST_MENU_WINDOW_OFFSET 0x0Cu
+#define LIST_MENU_COUNT_OFFSET 0x10u
+#define LIST_MENU_MAX_DISPLAY_OFFSET 0x12u
+#define LIST_MENU_HEADER_X_OFFSET 0x14u
+#define LIST_MENU_TEXT_X_OFFSET 0x15u
+#define LIST_MENU_CURSOR_X_OFFSET 0x16u
+#define LIST_MENU_Y_OFFSET 0x17u
+#define LIST_MENU_LINE_SETTINGS_OFFSET 0x19u
+#define LIST_MENU_LIST_POS_OFFSET 0x28u
+#define LIST_MENU_CURSOR_POS_OFFSET 0x2Au
+#define LIST_MENU_HEADER_INDEX 0xFFFFFFFDu
 #define MENU_CHOICES_OFFSET 0x00u
 #define MENU_WINDOW_OFFSET 0x04u
 #define MENU_COLUMNS_OFFSET 0x09u
@@ -76,9 +91,18 @@ typedef struct {
     char labels[MAX_STANDARD_OPTIONS][MAX_STANDARD_LABEL];
 } StandardMenu;
 
+typedef struct {
+    unsigned count, max_display, list_pos, cursor_pos, screen;
+    unsigned row_height, y_offset, header_x, text_x, cursor_x, line_spacing;
+    int x, y, width, height;
+    char labels[MAX_LIST_MENU_VISIBLE][MAX_LIST_MENU_LABEL];
+    uint8_t headers[MAX_LIST_MENU_VISIBLE];
+} ListMenuVisual;
+
 static uint32_t start_menu_entry;
 static uint32_t menu_process_input_entry;
 static uint32_t menu_process_input_sound_entry;
+static uint32_t list_menu_process_input_entry;
 static uint8_t option_ids[MAX_OPTIONS];
 static unsigned option_count;
 static unsigned cursor_position;
@@ -87,6 +111,8 @@ static uint64_t last_seen_frame;
 static int visible;
 static StandardMenu standard_menu;
 static uint64_t standard_last_seen_frame;
+static ListMenuVisual list_menu;
+static uint64_t list_menu_last_seen_frame;
 
 static int ram_range(uint32_t address, unsigned size)
 {
@@ -95,11 +121,13 @@ static int ram_range(uint32_t address, unsigned size)
 }
 
 void plat_native_menu_init(uint32_t entry, uint32_t menu_process_entry,
-                           uint32_t menu_process_sound_entry)
+                           uint32_t menu_process_sound_entry,
+                           uint32_t list_menu_process_entry)
 {
     start_menu_entry = entry;
     menu_process_input_entry = menu_process_entry;
     menu_process_input_sound_entry = menu_process_sound_entry;
+    list_menu_process_input_entry = list_menu_process_entry;
     option_count = 0;
     cursor_position = 0;
     frame_number = 0;
@@ -107,6 +135,8 @@ void plat_native_menu_init(uint32_t entry, uint32_t menu_process_entry,
     visible = 0;
     memset(&standard_menu, 0, sizeof standard_menu);
     standard_last_seen_frame = 0;
+    memset(&list_menu, 0, sizeof list_menu);
+    list_menu_last_seen_frame = 0;
 }
 
 
@@ -166,6 +196,87 @@ static int standard_menu_is_active(void)
 {
     return standard_menu.count != 0 &&
            frame_number - standard_last_seen_frame <= 1u;
+}
+
+static int list_menu_is_active(void)
+{
+    return list_menu.count != 0 &&
+           frame_number - list_menu_last_seen_frame <= 1u;
+}
+
+static void observe_list_menu(uint32_t address)
+{
+    ListMenuVisual next;
+    uint32_t choices, window;
+    unsigned count, max_display, list_pos, cursor_pos;
+    unsigned layer, left, top, width, height;
+    unsigned row_height, y_offset, line_settings;
+
+    memset(&next, 0, sizeof next);
+    if (!ram_range(address, LIST_MENU_STRUCT_SIZE)) goto invalid;
+
+    choices = mem_r32(address + LIST_MENU_CHOICES_OFFSET);
+    window = mem_r32(address + LIST_MENU_WINDOW_OFFSET);
+    count = mem_r16(address + LIST_MENU_COUNT_OFFSET);
+    max_display = mem_r16(address + LIST_MENU_MAX_DISPLAY_OFFSET);
+    list_pos = mem_r16(address + LIST_MENU_LIST_POS_OFFSET);
+    cursor_pos = mem_r16(address + LIST_MENU_CURSOR_POS_OFFSET);
+
+    if (count == 0u || count > 512u || max_display == 0u ||
+        max_display > MAX_LIST_MENU_VISIBLE || max_display > count ||
+        list_pos > count - max_display || cursor_pos >= max_display ||
+        !ram_range(choices, count * 8u) || !ram_range(window, 16u))
+        goto invalid;
+
+    layer = mem_r8(window + WINDOW_LAYER_OFFSET);
+    left = mem_r8(window + WINDOW_LEFT_OFFSET);
+    top = mem_r8(window + WINDOW_TOP_OFFSET);
+    width = mem_r8(window + WINDOW_WIDTH_OFFSET);
+    height = mem_r8(window + WINDOW_HEIGHT_OFFSET);
+    if (layer >= 8u || width < 2u || height < 2u ||
+        width > 32u || height > 32u ||
+        left + width > 32u || top + height > 32u)
+        goto invalid;
+
+    y_offset = mem_r8(address + LIST_MENU_Y_OFFSET) & 0x0Fu;
+    line_settings = mem_r16(address + LIST_MENU_LINE_SETTINGS_OFFSET);
+    row_height = (height * 8u - y_offset) / max_display;
+    if (row_height < 7u || row_height > 32u) goto invalid;
+
+    next.count = count;
+    next.max_display = max_display;
+    next.list_pos = list_pos;
+    next.cursor_pos = cursor_pos;
+    next.screen = layer < 4u ? 0u : 1u;
+    next.row_height = row_height;
+    next.y_offset = y_offset;
+    next.header_x = mem_r8(address + LIST_MENU_HEADER_X_OFFSET);
+    next.text_x = mem_r8(address + LIST_MENU_TEXT_X_OFFSET);
+    next.cursor_x = mem_r8(address + LIST_MENU_CURSOR_X_OFFSET);
+    next.line_spacing = (line_settings >> 3) & 0x0Fu;
+    next.x = (int)left * 8;
+    next.y = (int)top * 8;
+    next.width = (int)width * 8;
+    next.height = (int)height * 8;
+
+    for (unsigned i = 0; i < max_display; i++) {
+        uint32_t choice = choices + (list_pos + i) * 8u;
+        uint32_t string = mem_r32(choice);
+        uint32_t selection = mem_r32(choice + 4u);
+        next.headers[i] = selection == LIST_MENU_HEADER_INDEX;
+        next.labels[i][0] = '\0';
+        if (string == 0u || string == 0xFFFFFFFFu) continue;
+        if (!read_menu_string(string, next.labels[i], MAX_LIST_MENU_LABEL))
+            goto invalid;
+    }
+
+    list_menu = next;
+    list_menu_last_seen_frame = frame_number;
+    memset(&standard_menu, 0, sizeof standard_menu);
+    return;
+
+invalid:
+    memset(&list_menu, 0, sizeof list_menu);
 }
 
 static void observe_standard_menu(uint32_t address)
@@ -289,6 +400,13 @@ void plat_native_menu_observe(uint32_t pc, uint32_t argument0)
         return;
     }
 
+    if (list_menu_process_input_entry != 0u &&
+        pc == list_menu_process_input_entry &&
+        !(visible && frame_number - last_seen_frame <= 1u)) {
+        observe_list_menu(argument0);
+        return;
+    }
+
     if ((pc == menu_process_input_entry ||
          pc == menu_process_input_sound_entry) &&
         (menu_process_input_entry != 0u || menu_process_input_sound_entry != 0u) &&
@@ -300,7 +418,7 @@ void plat_native_menu_observe(uint32_t pc, uint32_t argument0)
 int plat_native_menu_is_active(void)
 {
     return (visible && frame_number - last_seen_frame <= 1u) ||
-           standard_menu_is_active();
+           standard_menu_is_active() || list_menu_is_active();
 }
 
 void plat_native_menu_advance_frame(void)
@@ -309,6 +427,8 @@ void plat_native_menu_advance_frame(void)
     if (frame_number - last_seen_frame > 1u) visible = 0;
     if (frame_number - standard_last_seen_frame > 1u)
         memset(&standard_menu, 0, sizeof standard_menu);
+    if (frame_number - list_menu_last_seen_frame > 1u)
+        memset(&list_menu, 0, sizeof list_menu);
 }
 
 int plat_native_menu_get_state(unsigned *count, unsigned *cursor,
@@ -321,6 +441,21 @@ int plat_native_menu_get_state(unsigned *count, unsigned *cursor,
     *count = option_count;
     *cursor = cursor_position;
     if (option_count) memcpy(options, option_ids, option_count);
+    return 1;
+}
+
+int plat_native_menu_get_list_state(unsigned *count, unsigned *max_display,
+                                    unsigned *list_pos, unsigned *cursor_pos,
+                                    unsigned *screen)
+{
+    if (!list_menu_is_active() || !count || !max_display ||
+        !list_pos || !cursor_pos || !screen)
+        return 0;
+    *count = list_menu.count;
+    *max_display = list_menu.max_display;
+    *list_pos = list_menu.list_pos;
+    *cursor_pos = list_menu.cursor_pos;
+    *screen = list_menu.screen;
     return 1;
 }
 
@@ -678,6 +813,91 @@ static void draw_text_in_rect(uint8_t *rgba, unsigned width, unsigned height,
             }
         }
     }
+}
+
+void plat_native_menu_render_list(uint8_t *rgba, unsigned width,
+                                  unsigned height, unsigned scale,
+                                  int bottom_screen)
+{
+    static const Color shadow = {18, 35, 49};
+    static const Color frame = {35, 72, 95};
+    static const Color paper = {238, 243, 244};
+    static const Color row = {228, 237, 240};
+    static const Color selected = {209, 228, 237};
+    static const Color ink = {31, 55, 71};
+    static const Color muted = {91, 112, 125};
+    static const Color gold = {190, 151, 78};
+    const ListMenuVisual *menu = &list_menu;
+    int x, y, w, h;
+
+    if (!rgba || scale < 1u || scale > 2u ||
+        width != DS_WIDTH * scale || height != DS_HEIGHT * scale ||
+        !list_menu_is_active() ||
+        (visible && frame_number - last_seen_frame <= 1u) ||
+        menu->screen != (bottom_screen ? 1u : 0u))
+        return;
+
+    x = menu->x;
+    y = menu->y;
+    w = menu->width;
+    h = menu->height;
+    if (w < 16 || h < 16) return;
+
+    fill_rect(rgba, width, height, scale, x + 2, y + 3, w, h, shadow);
+    fill_rect(rgba, width, height, scale, x, y, w, h, frame);
+    fill_rect(rgba, width, height, scale, x + 2, y + 2, w - 4, h - 4,
+              (Color){225, 235, 239});
+    fill_rect(rgba, width, height, scale, x + 4, y + 4, w - 8, h - 8, paper);
+    fill_rect(rgba, width, height, scale, x + 4, y + 4, w - 8, 2, gold);
+
+    for (unsigned i = 0; i < menu->max_display; i++) {
+        int row_y = y + 5 + (int)menu->y_offset + (int)i * (int)menu->row_height;
+        int row_h = (int)menu->row_height;
+        int is_header = menu->headers[i] != 0u;
+        int is_selected = !is_header && i == menu->cursor_pos;
+        int text_x = x + (int)(is_header ? menu->header_x : menu->text_x);
+        int text_y;
+        int right = x + w - 5;
+        Color text_color = is_header ? muted : ink;
+
+        if (row_y >= y + h - 3) break;
+        if (row_y + row_h > y + h - 3) row_h = y + h - 3 - row_y;
+        if (row_h <= 0) continue;
+
+        if (is_header) {
+            fill_rect(rgba, width, height, scale, x + 5, row_y,
+                      w - 10, row_h, row);
+            fill_rect(rgba, width, height, scale, x + 7, row_y + 2,
+                      2, row_h > 5 ? row_h - 4 : 1, gold);
+            text_y = row_y + (row_h - 7) / 2;
+        } else {
+            if (is_selected) {
+                fill_rect(rgba, width, height, scale, x + 5, row_y + 1,
+                          w - 10, row_h > 2 ? row_h - 2 : 1, selected);
+                outline_rect(rgba, width, height, scale, x + 5, row_y + 1,
+                             w - 10, row_h > 2 ? row_h - 2 : 1, gold, 1);
+                fill_rect(rgba, width, height, scale, x + 7, row_y + 3,
+                          2, row_h > 6 ? row_h - 6 : 1, gold);
+                fill_rect(rgba, width, height, scale, right - 2,
+                          row_y + (row_h > 5 ? row_h / 2 - 1 : 1),
+                          2, 2, frame);
+                text_color = ink;
+            } else {
+                fill_rect(rgba, width, height, scale, x + 6, row_y + row_h - 1,
+                          w - 12, 1, (Color){222, 231, 234});
+                text_color = muted;
+            }
+            text_y = row_y + (row_h - 7) / 2;
+        }
+
+        draw_text_in_rect(rgba, width, height, scale, text_x, text_y,
+                          menu->labels[i], text_color,
+                          x + 5, row_y + 1,
+                          right - (x + 5), row_h > 2 ? row_h - 2 : 1);
+    }
+
+    outline_rect(rgba, width, height, scale, x + 2, y + 2, w - 4, h - 4,
+                 (Color){133, 163, 178}, 1);
 }
 
 void plat_native_menu_render_standard(uint8_t *rgba, unsigned width,
