@@ -709,6 +709,66 @@ done:
     return result;
 }
 
+static int test_near_plane_clipping(void)
+{
+    G3dTarget target;
+    G3dVertex tri[3] = { 0 };
+    const u32 attr = 0x001F00C0u; /* opaque, draw both faces */
+    u32 fully_inside, partially_clipped;
+    int result = 1;
+
+    tri[0].x = -FX32_ONE; tri[0].y = -FX32_ONE;
+    tri[1].x =  FX32_ONE; tri[1].y = -FX32_ONE;
+    tri[2].x = 0;          tri[2].y =  FX32_ONE;
+    tri[0].w = tri[1].w = tri[2].w = FX32_ONE;
+    tri[0].r = tri[0].g = tri[0].b = 255u;
+    tri[1].r = tri[1].g = tri[1].b = 255u;
+    tri[2].r = tri[2].g = tri[2].b = 255u;
+
+    if (g3d_target_init(&target, G3D_SCREEN_W, G3D_SCREEN_H) != 0) {
+        fprintf(stderr, "near-plane test: could not allocate render target\n");
+        return 1;
+    }
+
+    /* A primitive entirely behind the near plane must be rejected. */
+    tri[0].z = tri[1].z = tri[2].z = -2 * FX32_ONE;
+    g3d_target_clear(&target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(&target, tri, 3u, attr, 0u, NULL);
+    if (count_drawn_pixels(&target) != 0u) {
+        fprintf(stderr, "near-plane test: fully outside polygon was drawn\n");
+        goto done;
+    }
+
+    /* Two vertices are inside and one outside: the visible part is clipped. */
+    tri[0].z = tri[1].z = 0;
+    tri[2].z = -2 * FX32_ONE;
+    g3d_target_clear(&target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(&target, tri, 3u, attr, 0u, NULL);
+    partially_clipped = count_drawn_pixels(&target);
+    if (partially_clipped == 0u) {
+        fprintf(stderr, "near-plane test: partially visible polygon was rejected\n");
+        goto done;
+    }
+
+    tri[2].z = 0;
+    g3d_target_clear(&target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(&target, tri, 3u, attr, 0u, NULL);
+    fully_inside = count_drawn_pixels(&target);
+    if (fully_inside == 0u || partially_clipped >= fully_inside) {
+        fprintf(stderr,
+                "near-plane test: clipped coverage %u, full coverage %u\n",
+                partially_clipped, fully_inside);
+        goto done;
+    }
+
+    puts("G3D near-plane clipping test: PASS");
+    result = 0;
+
+done:
+    g3d_target_free(&target);
+    return result;
+}
+
 static int test_far_plane_clipping(void)
 {
     G3dTarget target;
@@ -789,7 +849,8 @@ int main(void)
     const u8 *frame;
     const u8 clear_rgb[3] = {32u, 65u, 98u};
 
-    if (test_far_plane_clipping() != 0 || test_depth_ordering() != 0 ||
+    if (test_near_plane_clipping() != 0 || test_far_plane_clipping() != 0 ||
+        test_depth_ordering() != 0 ||
         test_alpha_blending() != 0 || test_translucent_sorting() != 0 ||
         test_raster_division_estimate() != 0) {
         return 1;
