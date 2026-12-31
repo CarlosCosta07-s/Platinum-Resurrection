@@ -599,6 +599,78 @@ static int test_translucent_sorting(void)
     return 0;
 }
 
+static int test_raster_division_estimate(void)
+{
+    G3dTarget target;
+    G3dVertex perspective[3] = { 0 };
+    const u32 attr = 0x001F00C0u;
+    int result = 1;
+
+    if (g3d_target_init(&target, G3D_SCREEN_W, G3D_SCREEN_H) != 0) {
+        fprintf(stderr, "raster division test: could not allocate render target\n");
+        return 1;
+    }
+
+    /* Keep the same projected triangle while varying clip-space w. */
+    perspective[0].x = -FX32_ONE / 2;
+    perspective[0].y = -FX32_ONE / 2;
+    perspective[0].z = FX32_ONE / 4;
+    perspective[0].w = FX32_ONE;
+    perspective[0].s = 0;
+    perspective[0].t = 0;
+    perspective[0].r = 255u;
+
+    perspective[1].x = FX32_ONE;
+    perspective[1].y = -FX32_ONE;
+    perspective[1].z = FX32_ONE / 2;
+    perspective[1].w = FX32_ONE * 2;
+    perspective[1].s = 128;
+    perspective[1].t = 0;
+    perspective[1].g = 255u;
+
+    perspective[2].x = 0;
+    perspective[2].y = FX32_ONE * 3 / 4;
+    perspective[2].z = FX32_ONE * 3 / 8;
+    perspective[2].w = FX32_ONE * 3 / 2;
+    perspective[2].s = 64;
+    perspective[2].t = 128;
+    perspective[2].b = 255u;
+
+    g3d_raster_selfcheck = 1;
+    g3d_raster_div_double = 1;
+    for (u32 mode = 0; mode < 2u; mode++) {
+        u32 changed = 0;
+
+        target.wbuffer = mode;
+        g3d_target_clear(&target, 0u, 0u, 0u, 255u);
+        g3d_raster_mismatches = 0;
+        g3d_raster_polygon(&target, perspective, 3u, attr, 0u, NULL);
+
+        for (u32 i = 0; i < G3D_SCREEN_W * G3D_SCREEN_H; i++) {
+            const u8 *pixel = target.rgba + i * 4u;
+            if (pixel[0] != 0u || pixel[1] != 0u || pixel[2] != 0u) {
+                changed++;
+            }
+        }
+
+        if (changed < 100u || g3d_raster_mismatches != 0u) {
+            fprintf(stderr,
+                    "raster division estimate mode %u: %u pixels, %lu mismatches\n",
+                    mode, changed, g3d_raster_mismatches);
+            goto done;
+        }
+    }
+
+    puts("G3D perspective division estimate tests: PASS");
+    result = 0;
+
+done:
+    g3d_raster_selfcheck = 0;
+    g3d_raster_div_double = 0;
+    g3d_target_free(&target);
+    return result;
+}
+
 static int test_far_plane_clipping(void)
 {
     G3dTarget target;
@@ -680,7 +752,8 @@ int main(void)
     const u8 clear_rgb[3] = {32u, 65u, 98u};
 
     if (test_far_plane_clipping() != 0 || test_depth_ordering() != 0 ||
-        test_alpha_blending() != 0 || test_translucent_sorting() != 0) {
+        test_alpha_blending() != 0 || test_translucent_sorting() != 0 ||
+        test_raster_division_estimate() != 0) {
         return 1;
     }
     memcpy(scene, commands, sizeof(commands));
