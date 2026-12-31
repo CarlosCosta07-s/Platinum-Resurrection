@@ -31,4 +31,9 @@ int plat_native_menu_get_state(unsigned *count, unsigned *cursor,
 int plat_native_menu_get_list_state(unsigned *count, unsigned *max_display,
                                     unsigned *list_pos, unsigned *cursor_pos,
                                     unsigned *screen);
+int plat_native_menu_get_bag_state(unsigned *pocket_type,
+                                   unsigned *accessible_pockets,
+                                   unsigned *occupied_items,
+                                   unsigned *selected_item,
+                                   unsigned *selected_quantity);
 #endif
