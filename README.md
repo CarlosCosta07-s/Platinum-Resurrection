@@ -30,7 +30,7 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 
 ### Modo widescreen, câmera e qualidade gráfica
 
-O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena horizontalmente a 16:9. O mundo ocupa a janela panorâmica inteira, sem esticar personagens ou depender de uma cópia desfocada para completar as laterais. A tela inferior continua em um painel flutuante com toque convertido para as coordenadas DS.
+O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena horizontalmente a 16:9. O mundo ocupa a janela panorâmica inteira, sem esticar personagens ou depender de uma cópia desfocada para completar as laterais. A tela inferior continua em um painel flutuante com toque convertido para as coordenadas DS. Durante o menu de pausa, esse painel aumenta para dar mais espaço à interface e continua mostrando o mundo do jogo ao fundo.
 
 - **F10:** alterna entre o layout DS e o widescreen.
 - **F9:** alterna entre três enquadramentos widescreen: padrão, mais aberto e mais aproximado.
@@ -132,7 +132,7 @@ limita os desvios); `PLAT_SHOTS=pasta` e `PLAT_EVERY=n` gravam as telas em PNG;
 `PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro;
 `PLAT_LAYOUT=single` inicia no modo de uma tela; o painel inferior cresce enquanto o menu de pausa está aberto; `PLAT_3D_SCALE=2` inicia com
 3D em 2x; `PLAT_CAMERA=wide|relaxed|close` escolhe o enquadramento inicial;
-`PLAT_FILTER=linear` inicia com filtragem suave; `PLAT_SAVE_DIR=pasta` substitui a pasta padrão dos saves; `PLAT_SAVE_SLOT=1..4` seleciona temporariamente o slot manual ativo (padrão: 1); `PLAT_TRACE=1` lista as
+`PLAT_FILTER=linear` inicia com filtragem suave; `PLAT_SAVE_DIR=pasta` substitui a pasta padrão dos saves; `PLAT_SAVE_SLOT=1..4` define o slot inicialmente selecionado no menu de saves (padrão: 1); `PLAT_TRACE=1` lista as
 funções executadas; `PLAT_FPS=1` mostra a velocidade.
 
 Para medir as fases do runtime, use `PLAT_PROFILE=1`. O programa mostra, a cada

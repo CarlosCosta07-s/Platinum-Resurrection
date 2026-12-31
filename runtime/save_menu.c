@@ -174,14 +174,14 @@ static void draw_slot(SDL_Renderer *renderer, unsigned index, int selected,
 {
     int y = SLOT_TOP + (int)index * (SLOT_H + SLOT_GAP);
     SDL_Color background = selected
-        ? (SDL_Color){24, 54, 78, 255}
-        : (SDL_Color){17, 28, 44, 255};
+        ? (SDL_Color){249, 245, 229, 255}
+        : (SDL_Color){222, 234, 241, 255};
     SDL_Color border = selected
-        ? (SDL_Color){85, 190, 205, 255}
-        : (SDL_Color){40, 58, 77, 255};
+        ? (SDL_Color){184, 139, 57, 255}
+        : (SDL_Color){108, 145, 166, 255};
     SDL_Color heading = selected
-        ? (SDL_Color){245, 245, 238, 255}
-        : (SDL_Color){188, 202, 211, 255};
+        ? (SDL_Color){29, 57, 77, 255}
+        : (SDL_Color){49, 78, 98, 255};
 
     fill_rect(renderer, SLOT_X, y, SLOT_W, SLOT_H, background);
     fill_rect(renderer, SLOT_X, y, SLOT_W, 1, border);
@@ -191,7 +191,7 @@ static void draw_slot(SDL_Renderer *renderer, unsigned index, int selected,
 
     if (selected) {
         draw_text(renderer, SLOT_X + 9, y + 10, ">", 1,
-                  (SDL_Color){99, 212, 221, 255});
+                  (SDL_Color){177, 130, 48, 255});
         draw_text(renderer, SLOT_X + 23, y + 7,
                   index == 0 ? "SLOT 1" : index == 1 ? "SLOT 2" :
                   index == 2 ? "SLOT 3" : "SLOT 4", 1, heading);
@@ -207,29 +207,33 @@ static void draw_menu(SDL_Renderer *renderer, const MenuSlotView views[SLOT_COUN
                       const char *autosave, unsigned selected,
                       const char *message)
 {
-    SDL_Color white = {238, 242, 244, 255};
-    SDL_Color muted = {135, 157, 174, 255};
-    SDL_Color accent = {99, 190, 205, 255};
-    SDL_Color gold = {211, 173, 104, 255};
+    SDL_Color white = {29, 56, 76, 255};
+    SDL_Color muted = {72, 99, 117, 255};
+    SDL_Color accent = {85, 131, 158, 255};
+    SDL_Color gold = {177, 130, 48, 255};
 
     fill_rect(renderer, 0, 0, MENU_WIDTH, MENU_HEIGHT,
-              (SDL_Color){8, 15, 27, 255});
-    fill_rect(renderer, 0, 0, MENU_WIDTH, 3, accent);
+              (SDL_Color){111, 151, 177, 255});
+    fill_rect(renderer, 6, 5, 244, 374, (SDL_Color){37, 76, 103, 255});
+    fill_rect(renderer, 8, 7, 240, 370, (SDL_Color){230, 239, 244, 255});
+    fill_rect(renderer, 10, 9, 236, 366, (SDL_Color){210, 226, 235, 255});
+    fill_rect(renderer, 12, 11, 232, 72, (SDL_Color){238, 244, 247, 255});
+    fill_rect(renderer, 12, 11, 232, 1, gold);
     draw_centered(renderer, 18, "PLATINUM", 2, white);
-    draw_centered(renderer, 37, "RESURRECTION", 1, gold);
+    draw_centered(renderer, 37, "RESURRECTION", 1, accent);
     draw_centered(renderer, 70, "SELECAO DE SAVE", 1, muted);
 
     for (unsigned i = 0; i < SLOT_COUNT; i++)
         draw_slot(renderer, i, i == selected, &views[i]);
 
-    fill_rect(renderer, 14, 304, 228, 34, (SDL_Color){14, 23, 37, 255});
+    fill_rect(renderer, 14, 304, 228, 34, (SDL_Color){224, 235, 241, 255});
     fill_rect(renderer, 14, 304, 228, 1, gold);
     draw_text(renderer, 23, 311, "AUTOSAVE", 1, gold);
     draw_text(renderer, 103, 311, autosave, 1, muted);
 
     if (message && message[0]) {
         draw_centered(renderer, 344, message, 1,
-                      (SDL_Color){244, 132, 117, 255});
+                      (SDL_Color){151, 57, 48, 255});
     } else {
         draw_centered(renderer, 345, "SETAS / W S: NAVEGAR", 1, muted);
     }

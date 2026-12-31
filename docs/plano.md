@@ -81,7 +81,7 @@ A primeira substituição visual está concentrada no menu de pausa do campo:
 - A renderização nativa cobre a janela e os ícones originais na tela inferior, mantendo o fundo do jogo.
 - A lógica de desbloqueios, a navegação, os comandos A/B e os callbacks continuam no código original recompilado. A nova camada não cria uma lista fixa nem chama ações do jogo por conta própria.
 - A camada é renderizada tanto no layout DS quanto no modo de tela única. Neste último, o painel da tela inferior cresce temporariamente durante o menu para preservar a leitura; o mundo da tela superior permanece visível ao fundo.
-- A janela nativa usa contornos claros azulados e destaque dourado, mantendo uma linguagem de interface coerente com Pokémon Platinum.
+- A janela nativa usa fundo azul-claro, contorno duplo em azul acinzentado, texto azul-escuro e destaque dourado, aproximando a linguagem visual do menu DS original. O seletor de saves no boot recebeu a mesma paleta.
 
 Esta é a primeira família de menus. Diálogos de confirmação, listas de NPCs, menus da bolsa, party e aplicações ainda usam a apresentação original e serão migrados por etapas, sem alterar seus contratos de seleção.
 
