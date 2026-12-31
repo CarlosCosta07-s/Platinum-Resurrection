@@ -96,6 +96,10 @@ int main(void)
     const uint32_t list_ether = RAM_BASE + 0x2500u;
     const uint32_t list_key_items = RAM_BASE + 0x2600u;
     const uint32_t list_bicycle = RAM_BASE + 0x2700u;
+    const uint32_t bag_controller = RAM_BASE + 0x3000u;
+    const uint32_t bag_context = RAM_BASE + 0x3400u;
+    const uint32_t bag_items = RAM_BASE + 0x3800u;
+    const uint32_t bag_medicine = RAM_BASE + 0x3A00u;
     uint8_t options[7] = {0};
     uint8_t framebuffer[256u * 192u * 4u] = {0};
     uint8_t framebuffer_2x[512u * 384u * 4u] = {0};
@@ -104,9 +108,12 @@ int main(void)
     uint8_t generic_top_2x[512u * 384u * 4u] = {0};
     uint8_t generic_bottom[256u * 192u * 4u] = {0};
     uint8_t list_top_2x[512u * 384u * 4u] = {0};
+    uint8_t bag_frame[256u * 192u * 4u] = {0};
     unsigned count = 0, cursor = 0;
     unsigned list_count = 0, list_visible = 0, list_pos = 0;
     unsigned list_cursor = 0, list_screen = 0;
+    unsigned bag_pocket = 0, bag_accessible = 0, bag_occupied = 0;
+    unsigned bag_selected_item = 0, bag_selected_quantity = 0;
 
     assert(mkdtemp(directory) != NULL);
     assert(save_store_init(directory) == SAVE_STORE_OK);
@@ -273,6 +280,54 @@ int main(void)
 
     plat_native_menu_advance_frame();
     assert(plat_native_menu_is_active());
+    plat_native_menu_advance_frame();
+    assert(!plat_native_menu_is_active());
+
+    /* BagApplication: parent real, BagContext, bolso e quantidades dos slots. */
+    mem_w32(list_menu + 0x1Cu, bag_controller);
+    mem_w8(list_window + 0x04u, 2u);       /* BG_LAYER_MAIN_2: tela superior */
+    mem_w8(list_window + 0x05u, 14u);
+    mem_w8(list_window + 0x06u, 0u);
+    mem_w8(list_window + 0x07u, 17u);
+    mem_w8(list_window + 0x08u, 18u);
+    mem_w16(list_menu + 0x10u, 5u);
+    mem_w16(list_menu + 0x12u, 5u);
+    mem_w16(list_menu + 0x2Cu, 0u);
+    mem_w16(list_menu + 0x2Eu, 1u);
+
+    /* BagController.bagCtx = +0xC4; BagContext begins with SaveData*. */
+    mem_w32(bag_controller + 0xC4u, bag_context);
+    mem_w32(bag_context + 0x04u, bag_items);       /* pocket 0: items */
+    mem_w8(bag_context + 0x0Cu, 0u);
+    mem_w8(bag_context + 0x0Du, 5u);              /* listEntryCount */
+    mem_w32(bag_context + 0x10u, bag_medicine);    /* pocket 1: medicine */
+    mem_w8(bag_context + 0x18u, 1u);
+    mem_w8(bag_context + 0x19u, 0u);
+    mem_w8(bag_context + 0x64u, 0u);              /* currPocketIdx */
+    mem_w8(bag_context + 0x65u, 0u);              /* BAG_MODE_NORMAL */
+
+    mem_w16(bag_items + 0x00u, 1u);  mem_w16(bag_items + 0x02u, 4u);
+    mem_w16(bag_items + 0x04u, 17u); mem_w16(bag_items + 0x06u, 8u);
+    mem_w16(bag_items + 0x08u, 10u); mem_w16(bag_items + 0x0Au, 2u);
+    mem_w16(bag_items + 0x0Cu, 50u); mem_w16(bag_items + 0x0Eu, 1u);
+
+    plat_native_menu_observe(list_process_entry, list_menu);
+    assert(plat_native_menu_get_bag_state(&bag_pocket, &bag_accessible,
+                                          &bag_occupied, &bag_selected_item,
+                                          &bag_selected_quantity));
+    assert(bag_pocket == 0u && bag_accessible == 2u);
+    assert(bag_occupied == 4u);
+    assert(bag_selected_item == 17u && bag_selected_quantity == 8u);
+
+    plat_native_menu_render_list(bag_frame, 256u, 192u, 1u, 0);
+    assert(bag_frame[((size_t)12u * 256u + 12u) * 4u + 3u] == 255u);
+    /* Original backpack artwork is deliberately left untouched. */
+    assert(bag_frame[((size_t)70u * 256u + 70u) * 4u + 3u] == 0u);
+    memset(generic_bottom, 0, sizeof generic_bottom);
+    plat_native_menu_render_list(generic_bottom, 256u, 192u, 1u, 1);
+    assert(generic_bottom[((size_t)12u * 256u + 12u) * 4u + 3u] == 0u);
+
+    plat_native_menu_advance_frame();
     plat_native_menu_advance_frame();
     assert(!plat_native_menu_is_active());
 
