@@ -14,6 +14,7 @@
 #include "save_store.h"
 #include "save_compat.h"
 #include "prof.h"
+#include "native_menu.h"
 
 #define TRACE 16
 
@@ -43,6 +44,7 @@ static int verbose, tracing;
 static int intercept(Cpu *s)
 {
     transfers++;
+    plat_native_menu_observe(s->pc, s->r[0]);
     if (tracing) {
         const char *name = sym_name(s->pc);
         if (name) {
@@ -221,6 +223,9 @@ int main(int argc, char **argv)
     plat_camera_init();            /* presets de enquadramento */
     plat_camera_apply(plat_ui_single_enabled());
     hle_init();
+    plat_native_menu_init(sym_addr("StartMenu_Main"));
+    if (!sym_addr("StartMenu_Main"))
+        fprintf(stderr, "[ui] símbolo StartMenu_Main ausente; substituição visual do menu desativada.\n");
     verbose = getenv("PLAT_TRACE") != NULL;
     tracing = 1;
     setvbuf(stdout, NULL, _IOLBF, BUFSIZ);

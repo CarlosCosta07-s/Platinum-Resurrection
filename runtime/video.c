@@ -13,6 +13,7 @@
 #include "prof.h"
 #include "port.h"
 #include "ui.h"
+#include "native_menu.h"
 
 /* ganchos do eidos que não se aplicam aqui */
 long bw_arc_member_size(BwArcFile *arc, u32 member) { (void)arc; (void)member; return -1; }
@@ -148,6 +149,9 @@ void video_frame(unsigned long frame)
     }
     eidos_prof_end(EIDOS_PROF_MAIN, phase_start);
 
+    /* Redesenha só a janela do menu; o jogo continua controlando a seleção. */
+    plat_native_menu_render(bottom, width, height, scale);
+
     if (shot) {
         char path[1024];
         stack_screens(top, bottom, width, height);
@@ -161,6 +165,7 @@ void video_frame(unsigned long frame)
             const uint8_t *composed;
             phase_start = eidos_prof_begin();
             composed = plat_ui_compose(top, bottom, scale,
+                                       plat_native_menu_is_active(),
                                        &out_w, &out_h, &tx, &ty, &tw, &th);
             eidos_prof_end(EIDOS_PROF_UI, phase_start);
             if (composed) {
@@ -174,6 +179,7 @@ void video_frame(unsigned long frame)
     }
 
 frame_done:
+    plat_native_menu_advance_frame();
     eidos_prof_end(EIDOS_PROF_RENDER, render_start);
     eidos_prof_frame(frame);
     last_frame_end = eidos_prof_begin();
