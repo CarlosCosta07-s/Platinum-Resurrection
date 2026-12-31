@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "g2d.h"
+#include "g3d.h"
 #include "hw3d.h"
 #include "host.h"
 #include "plat_thread.h"
@@ -18,6 +19,11 @@ long bw_arc_read_member(BwArcFile *arc, u32 member, void *dst, u32 size)
 {
     (void)arc; (void)member; (void)dst; (void)size;
     return -1;
+}
+const G3dTexture *g3d_texarchive_get(G3dTexArchive *ar, const char *name)
+{
+    (void)ar; (void)name;       /* carregador de modelos do eidos, sem uso aqui */
+    return 0;
 }
 void bw_shared_lock(void) {}
 void bw_shared_unlock(void) {}
