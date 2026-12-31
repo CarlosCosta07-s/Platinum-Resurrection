@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "host.h"
+#include "hw3d.h"
 
 unsigned long hle_frames;
 
@@ -243,12 +244,12 @@ static void overlay_started(uint32_t info)
     printf("overlay %u carregado no quadro %lu\n", (unsigned)id, hle_frames);
 }
 
-/* MI_SendGXCommandAsync(dma, origem, bytes, callback, arg): envia tudo já.
- * O motor 3D ainda não existe, então os comandos são descartados pela porta. */
+/* MI_SendGXCommandAsync(dma, origem, bytes, callback, arg): entrega a lista ao FIFO GX.
+ * O hardware virtual processa cada palavra na mesma ordem do DS. */
 static void send_gx_command(Cpu *s)
 {
     uint32_t src = s->r[1], len = s->r[2], callback = s->r[3], arg = mem_r32(s->r[13]);
-    for (uint32_t i = 0; i + 4 <= len; i += 4) mem_w32(0x04000400u, mem_r32(src + i));
+    for (uint32_t i = 0; i + 4 <= len; i += 4) g3d_hw_fifo_write(mem_r32(src + i));
     ret(s, 0);
     if (callback) {
         s->r[0] = arg;
