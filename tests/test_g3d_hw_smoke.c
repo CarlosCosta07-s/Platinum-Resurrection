@@ -308,7 +308,7 @@ static int run_textured_quad(void)
     frame = g3d_hw_frame();
     if (frame == NULL || g3d_hw_frame_count() != 1u ||
         g3d_hw_frame_scale() != 1u) {
-        fprintf(stderr, "returning from 2x did not restore a native frame\\n");
+        fprintf(stderr, "returning from 2x did not restore a native frame\n");
         return 1;
     }
 
@@ -336,11 +336,11 @@ static int run_textured_quad(void)
         }
     }
     if (covered < 4000u || unique < 4u) {
-        fprintf(stderr, "restored 1x textured quad: %u pixels, %u colours\\n",
+        fprintf(stderr, "restored 1x textured quad: %u pixels, %u colours\n",
                 covered, unique);
         return 1;
     }
-    printf("G3D 1x restore test: PASS (%u pixels, %u colours)\\n",
+    printf("G3D 1x restore test: PASS (%u pixels, %u colours)\n",
            covered, unique);
     return 0;
 }
@@ -389,7 +389,7 @@ static int test_depth_ordering(void)
     int result = 1;
 
     if (g3d_target_init(&target, G3D_SCREEN_W, G3D_SCREEN_H) != 0) {
-        fprintf(stderr, "depth test: could not allocate render target\\n");
+        fprintf(stderr, "depth test: could not allocate render target\n");
         return 1;
     }
 
@@ -403,7 +403,7 @@ static int test_depth_ordering(void)
     g3d_raster_polygon(&target, near_tri, 3u, attr, 0u, NULL);
     if (target.rgba[center] != 0u || target.rgba[center + 1u] != 0u ||
         target.rgba[center + 2u] != 255u) {
-        fprintf(stderr, "depth test: nearer polygon lost when drawn second\\n");
+        fprintf(stderr, "depth test: nearer polygon lost when drawn second\n");
         goto done;
     }
 
@@ -412,7 +412,7 @@ static int test_depth_ordering(void)
     g3d_raster_polygon(&target, far_tri, 3u, attr, 0u, NULL);
     if (target.rgba[center] != 0u || target.rgba[center + 1u] != 0u ||
         target.rgba[center + 2u] != 255u) {
-        fprintf(stderr, "depth test: farther polygon overwrote nearer polygon\\n");
+        fprintf(stderr, "depth test: farther polygon overwrote nearer polygon\n");
         goto done;
     }
 
@@ -422,11 +422,98 @@ static int test_depth_ordering(void)
     g3d_raster_polygon(&target, equal_tri, 3u, attr, 0u, NULL);
     if (target.rgba[center] != 0u || target.rgba[center + 1u] != 0u ||
         target.rgba[center + 2u] != 255u) {
-        fprintf(stderr, "depth test: coincident polygon overwrote the first one\\n");
+        fprintf(stderr, "depth test: coincident polygon overwrote the first one\n");
         goto done;
     }
 
     puts("G3D opaque depth ordering test: PASS");
+    result = 0;
+
+done:
+    g3d_target_free(&target);
+    return result;
+}
+
+static int expect_center_rgba(const G3dTarget *target, const char *label,
+                                u8 red, u8 green, u8 blue, u8 alpha)
+{
+    const u32 center =
+        (G3D_SCREEN_H / 2u * G3D_SCREEN_W + G3D_SCREEN_W / 2u) * 4u;
+    const u8 *pixel = target->rgba + center;
+
+    if (pixel[0] != red || pixel[1] != green ||
+        pixel[2] != blue || pixel[3] != alpha) {
+        fprintf(stderr,
+                "%s: expected RGBA %u,%u,%u,%u; got %u,%u,%u,%u\n",
+                label, red, green, blue, alpha,
+                pixel[0], pixel[1], pixel[2], pixel[3]);
+        return 0;
+    }
+    return 1;
+}
+
+static int test_alpha_blending(void)
+{
+    G3dTarget target;
+    G3dVertex red_tri[3] = { 0 };
+    G3dVertex green_tri[3] = { 0 };
+    const u32 alpha16 = (16u << 16) | 0xC0u;
+    const u32 alpha17 = (17u << 16) | 0xC0u;
+    int result = 1;
+
+    if (g3d_target_init(&target, G3D_SCREEN_W, G3D_SCREEN_H) != 0) {
+        fprintf(stderr, "alpha test: could not allocate render target\n");
+        return 1;
+    }
+
+    make_depth_triangle(red_tri, FX32_ONE / 4, 255u, 0u, 0u);
+    make_depth_triangle(green_tri, FX32_ONE / 4, 0u, 255u, 0u);
+
+    /* A 5-bit alpha of 16 blends red over an opaque blue backdrop. */
+    g3d_target_clear(&target, 0u, 0u, 255u, 255u);
+    g3d_raster_polygon(&target, red_tri, 3u, alpha16, 0u, NULL);
+    if (!expect_center_rgba(&target, "translucent blend", 131u, 0u, 123u, 255u))
+        goto done;
+
+    /* Overlapping faces with the same polygon ID must only blend once. */
+    g3d_target_clear(&target, 0u, 0u, 255u, 255u);
+    g3d_raster_polygon(&target, red_tri, 3u, alpha16, 0u, NULL);
+    g3d_raster_polygon(&target, green_tri, 3u, alpha16, 0u, NULL);
+    if (!expect_center_rgba(&target, "same polygon ID", 131u, 0u, 123u, 255u))
+        goto done;
+
+    /* A different polygon ID may blend over the first translucent polygon. */
+    g3d_target_clear(&target, 0u, 0u, 255u, 255u);
+    g3d_raster_polygon(&target, red_tri, 3u, alpha16, 0u, NULL);
+    g3d_raster_polygon(&target, green_tri, 3u, alpha16 | (1u << 24), 0u, NULL);
+    if (!expect_center_rgba(&target, "different polygon ID", 63u, 131u, 59u, 255u))
+        goto done;
+
+    /* With blending disabled, the source colour replaces the old colour. */
+    target.no_blend = 1u;
+    g3d_target_clear(&target, 0u, 0u, 255u, 255u);
+    g3d_raster_polygon(&target, red_tri, 3u, alpha16, 0u, NULL);
+    if (!expect_center_rgba(&target, "blend disabled", 255u, 0u, 0u, 255u))
+        goto done;
+    target.no_blend = 0u;
+
+    /* A translucent pixel over a clear-alpha-zero pixel keeps its own alpha. */
+    g3d_target_clear(&target, 0u, 0u, 0u, 0u);
+    g3d_raster_polygon(&target, red_tri, 3u, alpha16, 0u, NULL);
+    if (!expect_center_rgba(&target, "transparent backdrop", 255u, 0u, 0u, 131u))
+        goto done;
+
+    /* Alpha-test reference is exclusive: alpha 16 is rejected at ref 16. */
+    target.alpha_ref = 16u;
+    g3d_target_clear(&target, 0u, 0u, 255u, 255u);
+    g3d_raster_polygon(&target, red_tri, 3u, alpha16, 0u, NULL);
+    if (!expect_center_rgba(&target, "alpha test threshold", 0u, 0u, 255u, 255u))
+        goto done;
+    g3d_raster_polygon(&target, red_tri, 3u, alpha17, 0u, NULL);
+    if (!expect_center_rgba(&target, "alpha above threshold", 139u, 0u, 115u, 255u))
+        goto done;
+
+    puts("G3D alpha blending and test rules: PASS");
     result = 0;
 
 done:
@@ -514,7 +601,8 @@ int main(void)
     const u8 *frame;
     const u8 clear_rgb[3] = {32u, 65u, 98u};
 
-    if (test_far_plane_clipping() != 0 || test_depth_ordering() != 0) {
+    if (test_far_plane_clipping() != 0 || test_depth_ordering() != 0 ||
+        test_alpha_blending() != 0) {
         return 1;
     }
     memcpy(scene, commands, sizeof(commands));
