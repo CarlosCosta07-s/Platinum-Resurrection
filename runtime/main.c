@@ -11,6 +11,7 @@
 #include "camera.h"
 #include "quality.h"
 #include "ui.h"
+#include "prof.h"
 
 #define TRACE 16
 
@@ -89,6 +90,39 @@ static int find_rom(const char *arg)
     return rom_load(path);
 }
 
+static unsigned profiler_interval(void)
+{
+    const char *value = getenv("PLAT_PROFILE_EVERY");
+    char *end = NULL;
+    unsigned long requested;
+
+    if (value == NULL || value[0] == '\0') return 120u;
+    requested = strtoul(value, &end, 10);
+    if (end == value || *end != '\0' || requested == 0 || requested > 60000ul) {
+        return 120u;
+    }
+    return (unsigned)requested;
+}
+
+static void profiler_init(int headless)
+{
+    const char *enabled = getenv("PLAT_PROFILE");
+    int result;
+
+    if (enabled == NULL || enabled[0] == '\0' || strcmp(enabled, "0") == 0) {
+        return;
+    }
+
+    result = headless ? SDL_Init(SDL_INIT_TIMER) : SDL_InitSubSystem(SDL_INIT_TIMER);
+    if (result != 0) {
+        fprintf(stderr, "PLAT_PROFILE: não foi possível iniciar o relógio SDL: %s\n",
+                SDL_GetError());
+        return;
+    }
+
+    eidos_prof_enable(profiler_interval());
+}
+
 int main(int argc, char **argv)
 {
     static Cpu cpu;
@@ -118,6 +152,7 @@ int main(int argc, char **argv)
         fail(0, SDL_GetError());
         return 2;
     }
+    profiler_init(headless);
 
     cpu.ctrl = 0xD3;               /* SVC, interrupções desligadas */
     cpu.pc = 0x02000800u;

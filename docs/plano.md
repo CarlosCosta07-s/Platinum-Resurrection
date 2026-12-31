@@ -6,6 +6,7 @@
 - Janela SDL2, teclado, mouse e controles compatíveis com SDL GameController.
 - Renderizador GX de software, compositor 2D e cache persistente de texturas integrados.
 - Modo widescreen experimental com câmera 16:9, painel de toque e resolução interna 3D opcional em 2x.
+- Profiling próprio, opcional por variável de ambiente, para medir fases de jogo, GX, geometria, rasterização, 2D, interface e apresentação.
 - Som, save e execução do ARM7 continuam pendentes.
 
 ## Desempenho, qualidade e câmera
@@ -41,10 +42,11 @@ A integração usa `g3d_hw_set_scale` e `g2d_hw_render_dsmem_scaled`, que mantê
 - O limitador de quadros evita espera ativa contínua, cedendo tempo de CPU ao sistema.
 - SDL GameController mapeia direcional, analógico, A/B/X/Y, Start/Back e ombros para os controles DS.
 - `PLAT_FPS=1` mostra a taxa de quadros para comparação de desempenho.
+- `PLAT_PROFILE=1` mostra média e pico por quadro das fases medidas; `PLAT_PROFILE_EVERY` altera a quantidade de quadros por janela de amostragem.
 
 ## Próximas tarefas técnicas
 
-1. **Profiling antes de micro-otimizar:** medir CPU por fase (GX, raster, compositor 2D, apresentação), tempo de frame, memória e taxa de cache hit em áreas representativas.
+1. **Perfilamento com cenas reais:** coletar medições em interiores, Twinleaf Town, rotas e transições, comparando 1x/2x, layout DS/widescreen e filtros. O perfil atual mede tempo de CPU por fase; memória e taxa de acerto do cache ainda precisam de instrumentação própria.
 2. **Limites de câmera/mapa:** testar cidades, interiores, rotas, pontes e transições; identificar quando o campo alargado ultrapassa os blocos carregados e projetar uma expansão segura da janela de mapas.
 3. **Qualidade 3D:** comparar capturas com uma referência confiável do mesmo jogo para encontrar diferenças de geometria, transparência, textura, iluminação, sombras, fog e depth buffer.
 4. **Escala adaptativa:** só considerar 3x ou escala dinâmica depois de medir o custo de 2x em máquinas modestas e confirmar que 2D, capturas e toque continuam sincronizados.

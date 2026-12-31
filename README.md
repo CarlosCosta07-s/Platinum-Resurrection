@@ -62,7 +62,7 @@ minutos; o `tools/build.py` baixa os símbolos do
    pacman -S git mingw-w64-ucrt-x86_64-{gcc,python,SDL2,pkgconf}
    ```
 
-3. Baixe e compile (troque o caminho da ROM; no MSYS2, `C:\` é `/c/`):
+3. Baixe e compile (troque o caminho da ROM; no MSYS2, `C:\\` é `/c/`):
 
    ```sh
    git clone https://github.com/CarlosCosta07-s/Platinum-Resurrection
@@ -116,17 +116,26 @@ cc -std=gnu11 -Wall -Wextra -Werror -Iruntime -Ithird_party/eidos/sdk -Ithird_pa
 
 `check_3d_assets.py` lê a ROM sem extrair nem copiar seu conteúdo: valida a
 estrutura dos arquivos NitroFS/NARC e dos contêineres 3D BMD0/BTX0. O GitHub
-Actions também compila e executa um teste sintético ligado à memória e à VRAM
-reais do runtime. Ele verifica geometria e textura PAL16 pelas três rotas:
-stores recompilados (`mem_w32`), stores por ponteiro DS e DMA para a FIFO GX.
-O teste confirma o framebuffer e a saída colorida, mas não substitui a validação
-visual do mapa real com a ROM.
+Actions compila o runtime, executa o teste sintético ligado à memória e à VRAM
+reais do runtime e roda os testes de câmera, qualidade gráfica e composição.
+O teste 3D verifica geometria e textura PAL16 pelas três rotas: stores
+recompilados (`mem_w32`), stores por ponteiro DS e DMA para a FIFO GX. Ele
+confirma o framebuffer e a saída colorida, mas não substitui a validação visual
+do mapa real com a ROM.
 
 Variáveis de ambiente: `PLAT_HEADLESS=1` roda sem janela (o argumento numérico
 limita os desvios); `PLAT_SHOTS=pasta` e `PLAT_EVERY=n` gravam as telas em PNG;
-`PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro; `PLAT_LAYOUT=single` inicia no modo de uma tela; `PLAT_3D_SCALE=2` inicia com 3D em 2x;
-`PLAT_CAMERA=wide|relaxed|close` escolhe o enquadramento inicial; `PLAT_FILTER=linear` inicia com filtragem suave;
-`PLAT_TRACE=1` lista as funções executadas; `PLAT_FPS=1` mostra a velocidade.
+`PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro;
+`PLAT_LAYOUT=single` inicia no modo de uma tela; `PLAT_3D_SCALE=2` inicia com
+3D em 2x; `PLAT_CAMERA=wide|relaxed|close` escolhe o enquadramento inicial;
+`PLAT_FILTER=linear` inicia com filtragem suave; `PLAT_TRACE=1` lista as
+funções executadas; `PLAT_FPS=1` mostra a velocidade.
+
+Para medir as fases do runtime, use `PLAT_PROFILE=1`. O programa mostra, a cada
+120 quadros, a média e o pico por quadro de CPU de jogo, GX, geometria,
+rasterização, composição 2D, interface, apresentação e espera. Ajuste a janela
+com `PLAT_PROFILE_EVERY=240` (o padrão é 120). A medição fica desligada por
+padrão e não altera o comportamento gráfico.
 
 ## Licença
 
@@ -140,7 +149,7 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `recompiler/` tradutor ARM/Thumb para C
 - `runtime/` CPU, despachante, memória e integração do hardware 3D
 - `runtime/ui.c`, `runtime/ui.h` composição widescreen e painel flutuante
-- `runtime/camera.c`, `runtime/quality.c` enquadramento e escala interna 3D
+- `runtime/camera.c`, `runtime/quality.c`, `runtime/profiler.c` câmera, escala 3D e medição de fases
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos
 - `tests/` comparação com Unicorn, teste sintético do 3D e testes do compositor/câmera
 - `tools/check_3d_assets.py` valida os modelos/texturas da ROM local

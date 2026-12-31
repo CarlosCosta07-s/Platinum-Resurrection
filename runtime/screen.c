@@ -10,6 +10,7 @@
 #include "camera.h"
 #include "host.h"
 #include "quality.h"
+#include "prof.h"
 #include "ui.h"
 
 HostInput host_input;
@@ -280,6 +281,7 @@ void window_frame_ex(const uint8_t *rgba, int width, int height,
 {
     static Uint64 next;
     static unsigned skipped;
+    unsigned long long present_start, wait_start;
 
     if (!rgba || width <= 0 || height <= 0 || touch_w <= 0 || touch_h <= 0) return;
     if (!output_resize(width, height)) return;
@@ -305,12 +307,15 @@ void window_frame_ex(const uint8_t *rgba, int width, int height,
     }
 
     if (fast && ++skipped % 6) return;
+    present_start = eidos_prof_begin();
     SDL_UpdateTexture(tex, NULL, rgba, width * 4);
     SDL_RenderClear(ren);
     SDL_RenderCopy(ren, tex, NULL, NULL);
     SDL_RenderPresent(ren);
+    eidos_prof_end(EIDOS_PROF_PRESENT, present_start);
     if (fast) { next = 0; return; }
 
+    wait_start = eidos_prof_begin();
     {
         Uint64 freq = SDL_GetPerformanceFrequency();
         Uint64 now = SDL_GetPerformanceCounter();
@@ -324,6 +329,7 @@ void window_frame_ex(const uint8_t *rgba, int width, int height,
             else SDL_Delay(1);
         }
     }
+    eidos_prof_end(EIDOS_PROF_WAIT, wait_start);
 }
 
 void window_frame(const uint8_t *rgba)

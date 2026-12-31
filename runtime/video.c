@@ -28,8 +28,6 @@ const G3dTexture *g3d_texarchive_get(G3dTexArchive *ar, const char *name)
 }
 void bw_shared_lock(void) {}
 void bw_shared_unlock(void) {}
-unsigned long long eidos_prof_begin(void) { return 0; }
-void eidos_prof_end(int phase, unsigned long long t0) { (void)phase; (void)t0; }
 unsigned g2d_par_workers(void) { return 0; }   /* uma faixa só */
 void g2d_par_run(unsigned n, void (*fn)(void *, unsigned), void *ctx)
 {
@@ -39,7 +37,7 @@ void g2d_par_run(unsigned n, void (*fn)(void *, unsigned), void *ctx)
 static uint32_t crc(uint32_t c, const uint8_t *p, size_t n)
 {
     while (n--) {
-        c ^= *p++;
+        c ^= *p++ ;
         for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xEDB88320u & -(c & 1));
     }
     return c;
@@ -52,7 +50,7 @@ static void be32(uint8_t *p, uint32_t v)
 
 static void chunk(FILE *f, const char *type, const uint8_t *data, uint32_t n)
 {
-    uint8_t b[4]; 
+    uint8_t b[4];
     be32(b, n); fwrite(b, 1, 4, f);
     fwrite(type, 1, 4, f); fwrite(data, 1, n, f);
     be32(b, ~crc(crc(0xFFFFFFFFu, (const uint8_t *)type, 4), data, n)); fwrite(b, 1, 4, f);
@@ -118,21 +116,37 @@ void video_frame(unsigned long frame)
 {
     static uint8_t top[MAX_SCREEN_W * MAX_SCREEN_H * 4u];
     static uint8_t bottom[MAX_SCREEN_W * MAX_SCREEN_H * 4u];
+    static unsigned long long last_frame_end;
     const char *dir = getenv("PLAT_SHOTS"), *every = getenv("PLAT_EVERY");
     unsigned long step = every ? strtoul(every, 0, 10) : 600;
     unsigned scale = g3d_hw_frame_scale();
     unsigned width, height;
+    unsigned long long render_start = eidos_prof_begin();
+    unsigned long long phase_start;
     int shot = dir && step && frame % step == 0;
 
+    if (last_frame_end != 0) {
+        eidos_prof_end(EIDOS_PROF_GAME, last_frame_end);
+        last_frame_end = 0;
+    }
+
+    phase_start = eidos_prof_begin();
     g3d_hw_flush();                 /* o FIFO também avança no modo headless */
-    if (!shot && !window_active()) return;
+    eidos_prof_end(EIDOS_PROF_G3D, phase_start);
+
+    if (!shot && !window_active()) goto frame_done;
     if (scale < 1u || scale > MAX_RENDER_SCALE) scale = 1u;
 
     width = 256u * scale;
     height = 192u * scale;
     uint32_t unsupported[2] = { 0, 0 };
+    phase_start = eidos_prof_begin();
     if (g2d_hw_render_dsmem_scaled(scale, g3d_hw_frame(), top, bottom,
-                                   unsupported)) return;
+                                   unsupported)) {
+        eidos_prof_end(EIDOS_PROF_MAIN, phase_start);
+        goto frame_done;
+    }
+    eidos_prof_end(EIDOS_PROF_MAIN, phase_start);
 
     if (shot) {
         char path[1024];
@@ -144,9 +158,11 @@ void video_frame(unsigned long frame)
     if (window_active()) {
         if (plat_ui_single_enabled()) {
             int out_w, out_h, tx, ty, tw, th;
-            const uint8_t *composed = plat_ui_compose(top, bottom, scale,
-                                                       &out_w, &out_h,
-                                                       &tx, &ty, &tw, &th);
+            const uint8_t *composed;
+            phase_start = eidos_prof_begin();
+            composed = plat_ui_compose(top, bottom, scale,
+                                       &out_w, &out_h, &tx, &ty, &tw, &th);
+            eidos_prof_end(EIDOS_PROF_UI, phase_start);
             if (composed) {
                 window_frame_ex(composed, out_w, out_h, tx, ty, tw, th);
             }
@@ -156,4 +172,9 @@ void video_frame(unsigned long frame)
                             0, (int)height, (int)width, (int)height);
         }
     }
+
+frame_done:
+    eidos_prof_end(EIDOS_PROF_RENDER, render_start);
+    eidos_prof_frame(frame);
+    last_frame_end = eidos_prof_begin();
 }
