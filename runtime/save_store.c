@@ -327,7 +327,7 @@ SaveStoreResult save_store_read(SaveStoreSlot slot, void *payload, size_t capaci
                                 size_t *out_size)
 {
     char primary[SAVE_STORE_PATH_MAX], backup[SAVE_STORE_PATH_MAX];
-    SaveStoreResult result;
+    SaveStoreResult primary_result, backup_result;
 
     if (out_size) *out_size = 0;
     if (!valid_slot(slot) || !payload || !out_size || !store_directory[0])
@@ -336,13 +336,21 @@ SaveStoreResult save_store_read(SaveStoreSlot slot, void *payload, size_t capaci
         !build_slot_path(slot, ".bak", backup, sizeof backup))
         return SAVE_STORE_INVALID;
 
-    result = inspect_file(primary, slot, payload, capacity, out_size, NULL);
-    if (result == SAVE_STORE_OK || result == SAVE_STORE_BUFFER_TOO_SMALL ||
-        result == SAVE_STORE_IO_ERROR)
-        return result;
+    primary_result = inspect_file(primary, slot, payload, capacity, out_size, NULL);
+    if (primary_result == SAVE_STORE_OK ||
+        primary_result == SAVE_STORE_BUFFER_TOO_SMALL ||
+        primary_result == SAVE_STORE_IO_ERROR)
+        return primary_result;
 
-    result = inspect_file(backup, slot, payload, capacity, out_size, NULL);
-    return result;
+    backup_result = inspect_file(backup, slot, payload, capacity, out_size, NULL);
+    if (backup_result == SAVE_STORE_OK ||
+        backup_result == SAVE_STORE_BUFFER_TOO_SMALL ||
+        backup_result == SAVE_STORE_IO_ERROR)
+        return backup_result;
+
+    if (primary_result == SAVE_STORE_CORRUPT || backup_result == SAVE_STORE_CORRUPT)
+        return SAVE_STORE_CORRUPT;
+    return SAVE_STORE_EMPTY;
 }
 
 static int write_temporary(const char *path, SaveStoreSlot slot,

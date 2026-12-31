@@ -75,6 +75,8 @@ int main(void)
     CHECK(fputc('X', file) != EOF);
     CHECK(fclose(file) == 0);
     CHECK(save_store_get_info(SAVE_STORE_SLOT_3, &info) == SAVE_STORE_CORRUPT);
+    CHECK(save_store_read(SAVE_STORE_SLOT_3, corrupt_data, sizeof corrupt_data, &read_size) ==
+          SAVE_STORE_CORRUPT);
 
     CHECK(check_payload(SAVE_STORE_SLOT_2, manual_b, sizeof manual_b) == 0);
     CHECK(check_payload(SAVE_STORE_AUTOSAVE, auto_data, sizeof auto_data) == 0);
