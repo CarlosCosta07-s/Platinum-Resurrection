@@ -1,47 +1,82 @@
-# Plano
+# Plano de desenvolvimento
 
 ## Estado atual
 
-- Port nativo por recompilação estática; trabalho concentrado na branch `main`.
-- Janela SDL2, teclado, mouse, compositor 2D e renderizador GX de software integrados.
-- O modo de uma tela tem uma primeira composição experimental (512x288) integrada ao caminho de apresentação.
+- Port nativo por recompilação estática; todo o trabalho permanece na branch `main`.
+- Janela SDL2, teclado, mouse e controles compatíveis com SDL GameController.
+- Renderizador GX de software, compositor 2D e cache persistente de texturas integrados.
+- Modo widescreen experimental com câmera 16:9, painel de toque e resolução interna 3D opcional em 2x.
+- Som, save e execução do ARM7 continuam pendentes.
 
-## Modo de uma tela
+## Desempenho, qualidade e câmera
 
-A fundação está em `runtime/ui.c` e `runtime/ui.h`:
+### Câmera widescreen
 
-- composição 512x288 (16:9), mantendo a imagem superior 4:3 sem deformá-la;
-- preenchimento lateral escurecido derivado da própria cena;
-- tela inferior original apresentada em painel flutuante;
-- mapeamento do painel para o touchscreen DS (256x192);
-- alternância com F10 e seleção inicial por `PLAT_LAYOUT=single`.
+O motor já fornece `g3d_hw_set_view_scale(kx, ky)`. Esse ajuste atua no clip matrix que é usado tanto pelos vértices quanto pelos testes GX de visibilidade, evitando o erro de ampliar apenas a imagem final e deixar o culling no campo 4:3.
 
-**Limites desta etapa:** ainda não há receitas que reconheçam cenas/overlays de Platinum, redesenho dos menus, nem ampliação real do campo de visão 3D. A tela inferior continua sendo a imagem original do jogo. O layout DS tradicional continua disponível como fallback.
+- Preset **Widescreen**: fator horizontal 0,75 e vertical 1,0.
+- **Widescreen amplo**: afasta a câmera proporcionalmente nos dois eixos.
+- **Widescreen aproximado**: aproxima proporcionalmente nos dois eixos.
+- A relação horizontal/vertical é mantida para que modelos e sprites não fiquem deformados.
+- F9 alterna os presets; F10 volta ao modo DS e restaura a projeção original.
+- `PLAT_CAMERA=wide|relaxed|close` seleciona o preset inicial.
 
-## Próximos passos
+**Limite conhecido:** ampliar o campo de visão pode revelar limites da área de mapas que o próprio jogo carregou. O port ainda não implementa expansão de blocos de mapa nem preenchimento de bordas para Platinum; isso precisa ser medido em cada tipo de mapa antes de considerar a câmera pronta.
 
-1. **Validar o primeiro layout em execução** em 16:9 e em janelas redimensionadas; confirmar clique, arrasto e liberação do toque.
-2. **Campo de visão 3D:** estudar o caminho de projeção/captura do GX para ampliar o mundo sem esticar o framebuffer DS nem alterar cenas 2D.
-3. **Estado do jogo Platinum:** mapear overlays e estruturas relevantes a partir de `pret/pokeplatinum`, com verificações de limites antes de ler memória.
-4. **Receitas de interface:** começar pela exploração e pelo menu X; depois equipe, mochila, lojas, Pokédex, PC e batalha.
-5. **Kit visual próprio:** painéis, linhas, listas, foco de teclado/controle, rolagem e temas consistentes; todas as ações devem continuar acionando a lógica original do jogo.
+### Resolução 3D interna
+
+A integração usa `g3d_hw_set_scale` e `g2d_hw_render_dsmem_scaled`, que mantêm a renderização 3D e a composição 2D na mesma escala. A imagem 2D continua com a arte original ampliada por blocos, enquanto a geometria 3D é rasterizada em mais pixels. Capturas de tela e dados DS permanecem no formato esperado pelo jogo.
+
+- 1x é o padrão e prioriza desempenho.
+- 2x aumenta cada dimensão pela metade do dobro (quatro vezes a quantidade de pixels) e melhora bordas/curvas do 3D.
+- F7 alterna 1x/2x; `PLAT_3D_SCALE=2` inicia em 2x.
+- A escala é limitada a 2x até que medições reais indiquem margem para valores maiores.
+
+### Apresentação e otimização
+
+- O compositor widescreen escreve diretamente o mundo em toda a área 16:9, sem uma segunda cópia escurecida do mesmo quadro para preencher laterais.
+- A ampliação de pixels usa passos fixos 2x/1,5x, evitando divisões por pixel.
+- O modo DS empilha os dois quadros na escala interna atual.
+- F8 alterna filtragem nearest (padrão, nítida para pixel art) e linear (suave).
+- O limitador de quadros evita espera ativa contínua, cedendo tempo de CPU ao sistema.
+- SDL GameController mapeia direcional, analógico, A/B/X/Y, Start/Back e ombros para os controles DS.
+- `PLAT_FPS=1` mostra a taxa de quadros para comparação de desempenho.
+
+## Próximas tarefas técnicas
+
+1. **Profiling antes de micro-otimizar:** medir CPU por fase (GX, raster, compositor 2D, apresentação), tempo de frame, memória e taxa de cache hit em áreas representativas.
+2. **Limites de câmera/mapa:** testar cidades, interiores, rotas, pontes e transições; identificar quando o campo alargado ultrapassa os blocos carregados e projetar uma expansão segura da janela de mapas.
+3. **Qualidade 3D:** comparar capturas com uma referência confiável do mesmo jogo para encontrar diferenças de geometria, transparência, textura, iluminação, sombras, fog e depth buffer.
+4. **Escala adaptativa:** só considerar 3x ou escala dinâmica depois de medir o custo de 2x em máquinas modestas e confirmar que 2D, capturas e toque continuam sincronizados.
+5. **Compatibilidade de PC:** validar redimensionamento, fullscreen, proporções 16:9/16:10/21:9, limites de FPS e controles em Windows e Linux.
+6. **Infraestrutura de jogo:** continuar o trabalho independente de som, save, ARM7 e compatibilidade de cenas.
+
+A implementação específica dos menus de uma tela e das receitas de cena de Pokémon Platinum permanece uma trilha separada; a prioridade deste plano é renderização, câmera, desempenho, controles e estabilidade do port.
 
 ## Sobre o Eidos como base
 
-O Eidos serve como referência para a separação entre apresentação, identificação de cena, receitas de interface e encaminhamento de entrada. O compositor 2D e o mecanismo 3D de software já fazem parte do port. As receitas ligadas a overlays e layouts de Black/White não devem ser copiadas para Platinum: os estados e layouts precisam ser identificados na decompilação `pret/pokeplatinum`.
+O Eidos é a referência arquitetural para apresentação unificada, mas seus endereços e receitas de Pokémon Black/White não podem ser reutilizados como se fossem os de Platinum. O port já incorpora o compositor 2D e o motor GX de software, incluindo APIs genéricas de escala interna e ajuste do clip matrix. As integrações específicas de Platinum devem continuar sendo fundamentadas na decompilação [pret/pokeplatinum](https://github.com/pret/pokeplatinum).
 
-## Outros projetos de referência
+## Projetos de referência
 
-- [sohamb117/gen4recomp](https://github.com/sohamb117/gen4recomp): declara suporte a Platinum USA Rev 1; compila a decompilação pret via WebAssembly.
-- [Pokemon-PC/pokeplatinum-pc](https://github.com/Pokemon-PC/pokeplatinum-pc): port nativo da decompilação pret.
-- [pret/pokeplatinum](https://github.com/pret/pokeplatinum): referência para nomes de funções, estruturas e overlays.
+- [Project-Holon/eidos](https://github.com/Project-Holon/eidos): arquitetura de modo de uma tela, câmera widescreen e escala interna.
+- [pret/pokeplatinum](https://github.com/pret/pokeplatinum): decompilação de referência para funções e estruturas de Platinum.
+- [Pokemon-PC/pokeplatinum-pc](https://github.com/Pokemon-PC/pokeplatinum-pc): referência de port nativo da quarta geração.
+
+## Testes locais
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror -Iruntime runtime/ui.c tests/test_ui.c -o test_ui
+./test_ui
+cc -std=gnu11 -Wall -Wextra -Werror -Iruntime -Ithird_party/eidos/sdk -Ithird_party/eidos/engine/g3d runtime/quality.c runtime/camera.c tests/test_runtime_options.c -o test_runtime_options
+./test_runtime_options
+```
+
+Os testes sintéticos validam composição e presets; eles não substituem o teste visual do jogo com uma ROM fornecida localmente.
 
 ## Limites atuais do port
 
-- O 3D foi conferido visualmente no quarto, na casa e em Twinleaf Town. Não foi comparado pixel a pixel com um console.
-- Não há relógio de ciclos. O VBlank chega quando o jogo para para esperar por ele ou, durante carregamentos, depois de certa quantidade de trabalho e de leitura do cartucho (`runtime/hle.c`). Os valores são estimativas.
-- O ARM7 não é executado; som e save continuam pendentes.
-
-## Validação dos assets
-
-`tools/check_3d_assets.py` analisa a ROM fornecida localmente sem gravar os dados do jogo no repositório. Na cópia Pokémon Platinum USA Rev 1 validada anteriormente, a análise encontrou 340 arquivos NitroFS, 214 arquivos NARC válidos, 1.030 contêineres BMD0 e 704 BTX0. Essa verificação confirma a integridade estrutural dos contêineres, não a correção visual dos modelos no jogo.
+- O 3D foi conferido visualmente no quarto, na casa e em Twinleaf Town; não há comparação pixel a pixel concluída com um console.
+- O ARM7 não é executado; som, save, energia e parte da comunicação de hardware ainda têm implementações provisórias.
+- Não há relógio de ciclos completo; os VBlanks durante carregamentos usam estimativas.
+- Batalhas e a cobertura de mapas além da primeira cidade ainda precisam de validação.
