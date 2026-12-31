@@ -1249,7 +1249,7 @@ void plat_native_menu_render_list(uint8_t *rgba, unsigned width,
         width != DS_WIDTH * scale || height != DS_HEIGHT * scale ||
         !list_menu_is_active() || standard_menu_is_active() ||
         (visible && frame_number - last_seen_frame <= 1u) ||
-        menu->screen != (bottom_screen ? 1u : 0u))
+        (!menu->is_bag && menu->screen != (bottom_screen ? 1u : 0u)))
         return;
 
     if (menu->is_bag) {
