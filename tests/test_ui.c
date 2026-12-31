@@ -74,6 +74,12 @@ int main(void)
     assert(width == 512 && height == 288);
     assert(touch_x == 266 && touch_y == 96);
     assert(touch_w == 230 && touch_h == 172);
+    frame = plat_ui_compose(top, bottom, 2, 1, &width, &height,
+                            &touch_x, &touch_y, &touch_w, &touch_h);
+    assert(frame != NULL);
+    assert(width == 1024 && height == 576);
+    assert(touch_x == 532 && touch_y == 192);
+    assert(touch_w == 460 && touch_h == 344);
 
     assert(plat_ui_compose(NULL, bottom, 1, 0, NULL, NULL, NULL, NULL, NULL, NULL) == NULL);
     puts("widescreen composition 1x/2x test: PASS");

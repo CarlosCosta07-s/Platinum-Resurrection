@@ -57,6 +57,7 @@ int main(void)
     const uint32_t menu_object = RAM_BASE + 0x300u;
     uint8_t options[7] = {0};
     uint8_t framebuffer[256u * 192u * 4u] = {0};
+    uint8_t framebuffer_2x[512u * 384u * 4u] = {0};
     unsigned count = 0, cursor = 0;
 
     plat_native_menu_init(entry);
@@ -82,6 +83,9 @@ int main(void)
     plat_native_menu_render(framebuffer, 256u, 192u, 1u);
     assert(framebuffer[((size_t)10u * 256u + 160u) * 4u + 3u] == 255u);
     assert(framebuffer[((size_t)30u * 256u + 180u) * 4u + 3u] == 255u);
+    plat_native_menu_render(framebuffer_2x, 512u, 384u, 2u);
+    assert(framebuffer_2x[((size_t)20u * 512u + 320u) * 4u + 3u] == 255u);
+    assert(framebuffer_2x[((size_t)60u * 512u + 360u) * 4u + 3u] == 255u);
 
     plat_native_menu_advance_frame();
     assert(plat_native_menu_is_active());
