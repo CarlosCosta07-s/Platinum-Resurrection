@@ -75,7 +75,7 @@ O runtime agora abre um menu próprio antes da execução do jogo. Ele apresenta
 
 ## Menus nativos e tela única
 
-A primeira substituição visual está concentrada no menu de pausa do campo:
+A implementação começou pelo menu de pausa e agora também cobre menus simples baseados em `Menu` e `StringList`:
 
 - O hook observa `StartMenu_Main` e lê a lista de opções desbloqueadas, o estado e o cursor da estrutura original.
 - Hooks adicionais em `Menu_ProcessInput` e `Menu_ProcessInputWithSound` reconhecem menus simples `Menu` usados pelo jogo, lendo a `MenuTemplate`, a `StringList`, os textos `String`, a janela e o cursor.
