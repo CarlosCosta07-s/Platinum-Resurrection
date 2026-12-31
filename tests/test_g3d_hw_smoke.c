@@ -13,83 +13,16 @@
 #include "dsmem.h"
 #include "g3d.h"
 #include "hw3d.h"
+#include "host.h"
 
-static u8 g_io[0x10000];
-static u8 g_texture_vram[0x80000];
-static u8 g_palette_vram[0x18000];
-static u32 g_hook_lo, g_hook_hi;
-static BwIoAccessHook g_access_hook;
-
-volatile u8 *bw_io(u32 addr)
+/* ROM functions are irrelevant to this synthetic test; memory itself is real. */
+static const u8 g_empty_rom[0x170];
+const uint8_t *rom_data = g_empty_rom;
+uint32_t rom_size = sizeof(g_empty_rom);
+int rom_unpack_arm9(uint8_t *out, uint32_t max)
 {
-    if (addr < BW_DS_IO_BASE || addr - BW_DS_IO_BASE >= sizeof(g_io)) return NULL;
-    return g_io + (addr - BW_DS_IO_BASE);
-}
-
-u16 bw_io_read16(u32 addr)
-{
-    return bw_rd16((const u8 *)bw_io(addr));
-}
-
-u32 bw_io_read32(u32 addr)
-{
-    return bw_rd32((const u8 *)bw_io(addr));
-}
-
-void bw_io_write16(u32 addr, u16 value)
-{
-    bw_wr16((u8 *)bw_io(addr), value);
-}
-
-void bw_io_write32(u32 addr, u32 value)
-{
-    bw_wr32((u8 *)bw_io(addr), value);
-}
-
-void bw_io_access_hook(u32 lo, u32 hi, BwIoAccessHook fn)
-{
-    g_hook_lo = lo;
-    g_hook_hi = hi;
-    g_access_hook = fn;
-}
-
-void bw_io_sync(void)
-{
-    if (g_access_hook != NULL) g_access_hook(0, 1);
-}
-
-void *bw_ds_ptr(u32 addr)
-{
-    if (addr < BW_DS_IO_BASE || addr - BW_DS_IO_BASE + 4u > sizeof(g_io)) return NULL;
-    if (g_access_hook != NULL && addr >= g_hook_lo && addr < g_hook_hi)
-        g_access_hook(addr, 0);
-    return g_io + (addr - BW_DS_IO_BASE);
-}
-
-u32 bw_ds_addr_of(const void *host)
-{
-    uintptr_t p = (uintptr_t)host;
-    uintptr_t base = (uintptr_t)g_io;
-    if (p >= base && p - base < sizeof(g_io))
-        return BW_DS_IO_BASE + (u32)(p - base);
-    return 0;
-}
-
-u8 *bw_vram_slot(int kind, u32 offset, u32 *contig_out)
-{
-    u8 *base = NULL;
-    u32 capacity = 0;
-    if (kind == BW_VSLOT_TEX) {
-        base = g_texture_vram;
-        capacity = sizeof(g_texture_vram);
-    } else if (kind == BW_VSLOT_TEXPAL) {
-        base = g_palette_vram;
-        capacity = sizeof(g_palette_vram);
-    }
-    if (contig_out != NULL) *contig_out = 0;
-    if (base == NULL || offset >= capacity) return NULL;
-    if (contig_out != NULL) *contig_out = capacity - offset;
-    return base + offset;
+    (void)out;
+    return max >= 0x400000u;
 }
 
 s32 g2d_sin_fx(u16 angle)
@@ -188,15 +121,32 @@ static int run_textured_quad(void)
     const u8 *frame;
     const u8 clear_rgb[3] = {32u, 65u, 98u};
 
-    memset(g_texture_vram, 0, sizeof(g_texture_vram));
-    memset(g_palette_vram, 0, sizeof(g_palette_vram));
-    for (i = 0; i < 32u; i++)
-        g_texture_vram[i] = (u8)(i * 37u + 11u);
-    for (i = 0; i < 16u; i++) {
-        u16 color = (u16)((i * 2u) & 31u)
-                  | (u16)(((31u - i) & 31u) << 5)
-                  | (u16)(((i * 5u) & 31u) << 10);
-        bw_wr16(g_palette_vram + i * 2u, color);
+    {
+        u8 texels[32];
+        u8 palette[32];
+        u8 *bank_a, *bank_e;
+        for (i = 0; i < sizeof(texels); i++) texels[i] = (u8)(i * 37u + 11u);
+        for (i = 0; i < 16u; i++) {
+            u16 color = (u16)((i * 2u) & 31u)
+                      | (u16)(((31u - i) & 31u) << 5)
+                      | (u16)(((i * 5u) & 31u) << 10);
+            bw_wr16(palette + i * 2u, color);
+        }
+
+        /* Map banks A and E into the CPU/LCDC window to fill them, then
+         * switch A to texture slot 0 and E to texture-palette slot 0. */
+        mem_w8(0x04000240u, 0x80u);
+        mem_w8(0x04000244u, 0x80u);
+        bank_a = vram_ptr(0x06800000u);
+        bank_e = vram_ptr(0x06880000u);
+        if (bank_a == NULL || bank_e == NULL) {
+            fprintf(stderr, "could not map VRAM A/E through the runtime\n");
+            return 1;
+        }
+        memcpy(bank_a, texels, sizeof(texels));
+        memcpy(bank_e, palette, sizeof(palette));
+        mem_w8(0x04000240u, 0x83u);
+        mem_w8(0x04000244u, 0x83u);
     }
 
     memcpy(scene, commands, sizeof(commands));
@@ -209,7 +159,6 @@ static int run_textured_quad(void)
     scene[16].p[0] = vertex_xy(-FX32_ONE, FX32_ONE);
     scene[16].p[1] = 0u;
 
-    memset(g_io, 0, sizeof(g_io));
     g3d_hw_reset();
     bw_io_write16(G3D_HW_DISP3DCNT, 0x0009u);
     bw_io_write32(G3D_HW_CLEAR_COLOR, clear_color);
