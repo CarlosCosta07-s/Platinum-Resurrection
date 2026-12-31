@@ -60,7 +60,8 @@
 #define BAG_CONTEXT_MODE_OFFSET 0x65u
 #define BAG_CONTEXT_SELECTED_ITEM_OFFSET 0x66u
 #define BAG_CONTEXT_SIZE 0x78u
-#define BAG_CONTEXT_POCKET_ITEMS_OFFSET 0x04u
+#define BAG_CONTEXT_POCKETS_OFFSET 0x04u
+#define BAG_CONTEXT_POCKET_ITEMS_OFFSET 0x00u
 #define BAG_CONTEXT_POCKET_TYPE_OFFSET 0x08u
 #define BAG_CONTEXT_POCKET_COUNT_OFFSET 0x09u
 #define BAG_LIST_PARENT_OFFSET 0x1Cu
@@ -297,7 +298,7 @@ static void observe_list_menu(uint32_t address)
         if (ram_range(bag_context, BAG_CONTEXT_SIZE)) {
             pocket_index = mem_r8(bag_context + BAG_CONTEXT_CURRENT_POCKET_OFFSET);
             if (pocket_index < 8u) {
-                uint32_t pocket = bag_context + pocket_index * BAG_CONTEXT_POCKET_STRIDE;
+                uint32_t pocket = bag_context + BAG_CONTEXT_POCKETS_OFFSET + pocket_index * BAG_CONTEXT_POCKET_STRIDE;
                 pocket_items = mem_r32(pocket + BAG_CONTEXT_POCKET_ITEMS_OFFSET);
                 pocket_type = mem_r8(pocket + BAG_CONTEXT_POCKET_TYPE_OFFSET);
                 if (pocket_type < 8u &&
@@ -316,7 +317,7 @@ static void observe_list_menu(uint32_t address)
                         next.pocket_type = (uint8_t)pocket_type;
                         next.pocket_size = pocket_size;
                         for (unsigned p = 0; p < 8u; p++) {
-                            uint32_t pocket_entry = bag_context + p * BAG_CONTEXT_POCKET_STRIDE;
+                            uint32_t pocket_entry = bag_context + BAG_CONTEXT_POCKETS_OFFSET + p * BAG_CONTEXT_POCKET_STRIDE;
                             uint32_t items = mem_r32(pocket_entry + BAG_CONTEXT_POCKET_ITEMS_OFFSET);
                             unsigned type = mem_r8(pocket_entry + BAG_CONTEXT_POCKET_TYPE_OFFSET);
                             if (items != 0u && type < 8u &&
