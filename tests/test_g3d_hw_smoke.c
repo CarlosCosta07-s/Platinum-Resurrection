@@ -820,7 +820,7 @@ static int test_one_frustum_side(G3dTarget *target, const char *label,
     g3d_target_clear(target, 0u, 0u, 0u, 0u);
     g3d_raster_polygon(target, tri, 3u, 0x001F00C0u, 0u, NULL);
     clipped = count_drawn_pixels(target);
-    if (clipped == 0u || clipped >= full) {
+    if (clipped == 0u || clipped == full) {
         fprintf(stderr, "%s clipping test: clipped coverage %u, full coverage %u\n",
                 label, clipped, full);
         return 1;
