@@ -25,6 +25,17 @@ int rom_unpack_arm9(uint8_t *out, uint32_t max)
     return max >= 0x400000u;
 }
 
+/*
+ * The synthetic model test passes no texture archive.  Keep the model
+ * renderer's optional lookup dependency local to this test executable.
+ */
+const G3dTexture *g3d_texarchive_get(G3dTexArchive *archive, const char *name)
+{
+    (void)archive;
+    (void)name;
+    return NULL;
+}
+
 s32 g2d_sin_fx(u16 angle)
 {
     return (s32)llround(sin((double)angle * (2.0 * 3.14159265358979323846 / 65536.0)) * FX32_ONE);
@@ -1248,7 +1259,7 @@ static int test_model_viewport(void)
 {
     G3dTarget target;
     G3dVertex vertices[4] = { 0 };
-    const u32 indices[4] = { 0u, 1u, 2u, 3u };
+    u32 indices[4] = { 0u, 1u, 2u, 3u };
     G3dPoly polygon = {
         .first = 0u,
         .count = 4u,
@@ -1268,7 +1279,7 @@ static int test_model_viewport(void)
         .draws = &draw, .n_draws = 1u,
         .geom = {
             .verts = vertices, .n_verts = 4u, .cap_verts = 4u,
-            .idx = (u32 *)indices, .n_idx = 4u, .cap_idx = 4u,
+            .idx = indices, .n_idx = 4u, .cap_idx = 4u,
             .polys = &polygon, .n_polys = 1u, .cap_polys = 1u
         }
     };
