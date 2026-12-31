@@ -2,9 +2,11 @@
 
 ## Próximos passos
 
-1. **3D — primeira integração concluída**: `engine/g3d` está ligado à FIFO
-   GX, aos registradores, às texturas via VRAM e à composição das telas. Próximo
-   passo: executar com a ROM e corrigir diferenças visuais/ordem de comandos.
+1. **3D — integração e teste sintético concluídos**: `engine/g3d` está ligado
+   à FIFO GX, aos registradores, às texturas via VRAM e à composição das telas.
+   O CI executa uma lista GX pela janela de registradores, verifica o framebuffer
+   e exercita geometria e textura PAL16. Próximo passo: validar visualmente o
+   mapa real com a ROM e corrigir diferenças de comandos, câmera e materiais.
 2. **Save**: imitar o chip de memória do cartucho em um arquivo.
 3. **Som**: implementar o caminho do ARM7, em vez dos retornos fixos atuais.
 
@@ -36,3 +38,13 @@ por `MI_SendGXCommandAsync`, gravações pela janela de I/O e transferências DM
 direcionadas à FIFO/portas GX. A validação visual do mapa ainda depende de
 executar o jogo com a ROM compatível; o rasterizador não deve ser tratado como
 pixel-idêntico ao hardware do DS.
+
+
+## Validação da ROM
+
+`tools/check_3d_assets.py` analisa a ROM fornecida localmente sem extrair nem
+gravar seus dados. Na cópia Pokémon Platinum USA Rev 1 validada nesta sessão,
+a análise encontrou 340 arquivos NitroFS, 214 arquivos NARC válidos,
+1.030 contêineres BMD0 e 704 BTX0. Todos os contêineres G3D e blocos MDL0/TEX0
+passaram pela verificação estrutural. Essa verificação confirma a integridade
+dos contêineres, não a correção visual dos modelos no jogo.
