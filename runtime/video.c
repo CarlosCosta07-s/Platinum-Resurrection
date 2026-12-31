@@ -1,11 +1,12 @@
 /*
  * Imagem: monta as duas telas com o compositor 2D do eidos, mostra na janela
  * e, com PLAT_SHOTS=pasta (PLAT_EVERY=n), grava PNG.
- * O 3D ainda não é desenhado.
+ * A camada 3D é renderizada pelo mecanismo GX antes da composição 2D.
  */
 #include <stdlib.h>
 #include <string.h>
 #include "g2d.h"
+#include "hw3d.h"
 #include "host.h"
 #include "plat_thread.h"
 #include "prof.h"
@@ -93,7 +94,8 @@ void video_frame(unsigned long frame)
     int shot = dir && step && frame % step == 0;
     if (!shot && !window_active()) return;
     uint32_t unsupported[2] = { 0, 0 };
-    if (g2d_hw_render_dsmem(NULL, screens[0], screens[1], unsupported)) return;
+    g3d_hw_flush();                 /* resolve o último comando GX antes do quadro */
+    if (g2d_hw_render_dsmem(g3d_hw_frame(), screens[0], screens[1], unsupported)) return;
     if (shot) {
         char path[1024];
         snprintf(path, sizeof path, "%s/quadro%06lu.png", dir, frame);
