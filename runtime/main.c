@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "host.h"
+#include "hw3d.h"
 
 #define TRACE 16
 
@@ -102,6 +103,7 @@ int main(int argc, char **argv)
                        "(USA Rev 1) sobre o programa, ou coloque-a ao lado dele com o nome platinum.nds.");
         return 2;
     }
+    g3d_hw_reset();                /* FIFO, registradores e rasterizador 3D */
     hle_init();
     verbose = getenv("PLAT_TRACE") != NULL;
     tracing = 1;
