@@ -10,3 +10,5 @@ __pycache__/
 pret-xmap/
 telas/
 *.png
+*.exe
+platinum-erro.txt

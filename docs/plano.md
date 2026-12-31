@@ -2,10 +2,12 @@
 
 ## Próximos passos
 
-1. **Janela e entrada** (SDL): ver o jogo em tempo real, com teclado e mouse.
-2. **3D**: ligar o `engine/g3d` do eidos aos comandos que hoje são descartados.
-3. **Save**: imitar o chip de memória do cartucho em um arquivo.
-4. **Som**: o que o ARM7 faria.
+1. **3D**: ligar o `engine/g3d` do eidos aos comandos que hoje são descartados.
+   É o que falta para ver o mapa.
+2. **Save**: imitar o chip de memória do cartucho em um arquivo.
+3. **Som**: o que o ARM7 faria.
+
+Feito: janela com teclado e mouse, para Windows e Linux (SDL2).
 
 ## Sobre o eidos como base
 

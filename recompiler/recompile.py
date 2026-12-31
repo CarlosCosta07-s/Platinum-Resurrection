@@ -68,10 +68,13 @@ def jump_table(seg, addr, mode, seen):
         if h & 0xFF87 == 0x4487 and seg.has(addr - 10, 12) and seg.u16(addr - 6) & 0xFFC0 == 0x88C0:
             n = bound(addr - 10)
             table = addr + 2
-            end = None          # sem "cmp": a tabela acaba no primeiro destino
+            # a tabela acaba no primeiro código conhecido depois dela, seja um
+            # destino da própria tabela ou de um desvio anterior (o "default").
+            # O "cmp" sozinho engana em switches de busca binária.
+            end = min((t for i in seen.values() for t in i.branches if t >= table), default=None)
             for i in range(n or 512):
                 entry = table + 2 * i
-                if not seg.has(entry) or (n is None and end is not None and entry >= end):
+                if not seg.has(entry) or (end is not None and entry >= end):
                     break
                 dest = (addr + 4 + arm2c.sext(seg.u16(entry), 16)) & ~1
                 out.append(dest)
@@ -234,6 +237,15 @@ def analyze_symbols(segments, symbols):
     return funcs
 
 
+def lost_branches(segments, funcs):
+    """Desvios para endereços não traduzidos em lugar nenhum (deve ser zero)."""
+    covered = {s.name: {(a, m) for (_, m), (i, _) in funcs[s.name].items() for a in i} for s in segments}
+    static = set().union(*(covered[s.name] for s in segments if s.meta.get("kind") == "static"))
+    return [(s.name, start, t) for s in segments for (start, m), (insns, _) in funcs[s.name].items()
+            for ins in insns.values() for t in ins.branches
+            if t not in insns and (t, m) not in covered[s.name] and (t, m) not in static]
+
+
 def emit_function(name, mode, insns, entries):
     lines = [f"static void {name}(Cpu *s)", "{", "    switch (s->pc) {"]
     lines += [f"    case 0x{e:08X}u: goto L_{e:08X};" for e in sorted(entries) if e in insns]
@@ -338,6 +350,11 @@ def main():
     (args.out / "segments.c").write_text("\n".join(index) + "\n")
     files.append("segments")
     rows = sorted((a, seg, n) for seg, t in symbols.items() for a, _, n in t["funcs"])
+    lines = ['#include "host.h"', "", "const RtSym rt_syms[] = {"]
+    lines += [f'    {{0x{a:08X}u, {int(seg.startswith("ov"))}, "{n}"}},' for a, seg, n in rows]
+    lines += ["    {0xFFFFFFFFu, 1, \"\"},", "};", f"const unsigned rt_sym_count = {len(rows)};"]
+    (args.out / "names.c").write_text("\n".join(lines) + "\n")
+    files.append("names")
     (args.out / "names.tsv").write_text("".join(f"{a:08X}\t{seg}\t{n}\n" for a, seg, n in rows))
     (args.out / "files.txt").write_text("".join(f + ".c\n" for f in files))
     (args.out / "stats.json").write_text(json.dumps(stats, indent=1))
@@ -345,6 +362,10 @@ def main():
     print(f"{total['functions']} funções, {total['code_bytes']} bytes de código cobertos "
           f"de {total['size']} (o resto inclui dados), {total['undefined']} instruções não reconhecidas, "
           f"{len(files)} arquivos C")
+    lost = lost_branches(segments, funcs)
+    print(f"{len(lost)} desvios sem destino")
+    for name, start, target in lost[:20]:
+        print(f"  {name}: {start:08X} -> {target:08X}")
 
 
 if __name__ == "__main__":

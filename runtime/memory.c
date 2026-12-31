@@ -130,27 +130,17 @@ void rt_mcr(Cpu *s, uint32_t insn, uint32_t value)
     }
 }
 
-int mem_init(const char *dir)
+int mem_init(void)
 {
-    char path[1024];
-    snprintf(path, sizeof path, "%s/arm9.bin", dir);
-    FILE *f = fopen(path, "rb");
-    if (!f) { perror(path); return 0; }
-    size_t got = fread(main_ram, 1, sizeof main_ram, f);
-    fclose(f);
-
+    if (!rom_unpack_arm9(main_ram, sizeof main_ram)) return 0;
     /* o que o firmware prepara antes de o jogo começar */
-    snprintf(path, sizeof path, "%s/header.bin", dir);
-    f = fopen(path, "rb");
-    if (!f) { perror(path); return 0; }
-    size_t head = fread(main_ram + (0x027FFE00u & (sizeof main_ram - 1)), 1, 0x170, f);
-    fclose(f);
+    memcpy(main_ram + (0x027FFE00u & (sizeof main_ram - 1)), rom_data, 0x170);
     put(0x027FF800u, 0x00000FC2u, 4);   /* identificação do cartucho */
     put(0x027FFC00u, 0x00000FC2u, 4);
     put(0x027FFC40u, 1, 2);             /* iniciado pelo cartucho */
     put(0x04000130u, 0x03FFu, 2);       /* botões soltos (0 = apertado) */
     put(0x027FFFA8u, 0x2C00u, 2);       /* X, Y soltos; tampa aberta */
-    return got > 0 && head == 0x170;
+    return 1;
 }
 
 /* ------------------------------------------- o que o renderizador 2D lê */

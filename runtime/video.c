@@ -1,6 +1,6 @@
 /*
- * Imagem: monta as duas telas com o compositor 2D do eidos e grava PNG.
- * PLAT_SHOTS=pasta liga; PLAT_EVERY=n escolhe o intervalo em quadros.
+ * Imagem: monta as duas telas com o compositor 2D do eidos, mostra na janela
+ * e, com PLAT_SHOTS=pasta (PLAT_EVERY=n), grava PNG.
  * O 3D ainda não é desenhado.
  */
 #include <stdlib.h>
@@ -9,8 +9,15 @@
 #include "host.h"
 #include "plat_thread.h"
 #include "prof.h"
+#include "port.h"
 
 /* ganchos do eidos que não se aplicam aqui */
+long bw_arc_member_size(BwArcFile *arc, u32 member) { (void)arc; (void)member; return -1; }
+long bw_arc_read_member(BwArcFile *arc, u32 member, void *dst, u32 size)
+{
+    (void)arc; (void)member; (void)dst; (void)size;
+    return -1;
+}
 void bw_shared_lock(void) {}
 void bw_shared_unlock(void) {}
 unsigned long long eidos_prof_begin(void) { return 0; }
@@ -83,10 +90,14 @@ void video_frame(unsigned long frame)
     static uint8_t screens[2][256 * 192 * 4];
     const char *dir = getenv("PLAT_SHOTS"), *every = getenv("PLAT_EVERY");
     unsigned long step = every ? strtoul(every, 0, 10) : 600;
-    if (!dir || !step || frame % step) return;
+    int shot = dir && step && frame % step == 0;
+    if (!shot && !window_active()) return;
     uint32_t unsupported[2] = { 0, 0 };
     if (g2d_hw_render_dsmem(NULL, screens[0], screens[1], unsupported)) return;
-    char path[1024];
-    snprintf(path, sizeof path, "%s/quadro%06lu.png", dir, frame);
-    write_png(path, screens[0], 256, 384);       /* tela de cima e de baixo */
+    if (shot) {
+        char path[1024];
+        snprintf(path, sizeof path, "%s/quadro%06lu.png", dir, frame);
+        write_png(path, screens[0], 256, 384);   /* tela de cima e de baixo */
+    }
+    if (window_active()) window_frame(screens[0]);
 }

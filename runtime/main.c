@@ -1,118 +1,131 @@
-/* Boot sem janela: executa o ARM9 recompilado e conta até onde ele chega. */
-#define _POSIX_C_SOURCE 200809L
-#include <signal.h>
+/*
+ * Platinum Resurrection.
+ * Normal: abre a janela. Com PLAT_HEADLESS ou PLAT_SHOTS: roda sem janela e
+ * imprime um relatório (argumento opcional: limite de desvios).
+ */
+#include <SDL.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 #include "host.h"
 
 #define TRACE 16
 
-static struct Sym { uint32_t addr; char seg[8]; char name[96]; } *syms;
-static size_t nsyms;
-
-int sym_load(const char *path)
-{
-    FILE *f = fopen(path, "r");
-    if (!f) { perror(path); return 0; }
-    struct Sym s;
-    size_t cap = 0;
-    while (fscanf(f, "%x %7s %95s", &s.addr, s.seg, s.name) == 3) {
-        if (nsyms == cap) {
-            cap = cap ? cap * 2 : 4096;
-            syms = realloc(syms, cap * sizeof *syms);
-            if (!syms) abort();
-        }
-        syms[nsyms++] = s;
-    }
-    fclose(f);
-    return nsyms > 0;
-}
-
 uint32_t sym_addr(const char *name)
 {
-    for (size_t i = 0; i < nsyms; i++)
-        if (syms[i].seg[0] != 'o' && !strcmp(syms[i].name, name)) return syms[i].addr;
+    for (unsigned i = 0; i < rt_sym_count; i++)
+        if (!rt_syms[i].overlay && !strcmp(rt_syms[i].name, name)) return rt_syms[i].addr;
     return 0;
 }
 
 const char *sym_name(uint32_t addr)    /* NULL se não for início de função */
 {
-    size_t lo = 0, hi = nsyms;
+    unsigned lo = 0, hi = rt_sym_count;
     while (lo < hi) {
-        size_t mid = (lo + hi) / 2;
-        if (syms[mid].addr < addr) lo = mid + 1; else hi = mid;
+        unsigned mid = (lo + hi) / 2;
+        if (rt_syms[mid].addr < addr) lo = mid + 1; else hi = mid;
     }
-    return lo < nsyms && syms[lo].addr == addr ? syms[lo].name : NULL;
+    return lo < rt_sym_count && rt_syms[lo].addr == addr ? rt_syms[lo].name : NULL;
 }
 
 /* registro das últimas funções e das funções vistas pela primeira vez */
 static uint32_t ring[TRACE];
-static unsigned long transfers, distinct;
+static unsigned long long transfers, distinct;
 static uint8_t seen[0x400000 / 2 / 8];
-static int verbose;
+static int verbose, tracing;
 
 static int intercept(Cpu *s)
 {
-    const char *name = sym_name(s->pc);
     transfers++;
-    if (name) {
-        if (ring[(distinct + TRACE - 1) % TRACE] != s->pc) ring[distinct++ % TRACE] = s->pc;
-        uint32_t bit = (s->pc & 0x3FFFFF) >> 1;
-        if (!(seen[bit / 8] >> (bit % 8) & 1)) {
-            seen[bit / 8] |= (uint8_t)(1 << (bit % 8));
-            if (verbose) printf("  %08X %s\n", s->pc, name);
+    if (tracing) {
+        const char *name = sym_name(s->pc);
+        if (name) {
+            if (ring[(distinct + TRACE - 1) % TRACE] != s->pc) ring[distinct++ % TRACE] = s->pc;
+            uint32_t bit = (s->pc & 0x3FFFFF) >> 1;
+            if (!(seen[bit / 8] >> (bit % 8) & 1)) {
+                seen[bit / 8] |= (uint8_t)(1 << (bit % 8));
+                if (verbose) printf("  %08X %s\n", s->pc, name);
+            }
         }
     }
     return hle_dispatch(s);
 }
 
-static Cpu cpu;
-
-static void report(const Cpu *s)
+static void report(const Cpu *s, FILE *out)
 {
     static const char *why[] = { "limite de desvios atingido", "parada pedida",
                                  "destino desconhecido", "instrução não suportada" };
     unsigned long unique = 0;
     for (size_t i = 0; i < sizeof seen; i++)
         for (int b = 0; b < 8; b++) unique += seen[i] >> b & 1;
-    printf("parou: %s em %08X (lr=%08X) após %lu desvios, %lu funções distintas\n",
-           why[s->halted], s->pc, s->r[14], transfers, unique);
-    printf("quadros simulados: %lu\n", hle_frames);
-    printf("últimas funções:\n");
-    for (unsigned long i = distinct > TRACE ? distinct - TRACE : 0; i < distinct; i++)
-        printf("  %08X %s\n", ring[i % TRACE], sym_name(ring[i % TRACE]));
-    fflush(stdout);
+    fprintf(out, "parou: %s em %08X (lr=%08X) após %llu desvios, %lu funções distintas\n",
+            why[s->halted], s->pc, s->r[14], transfers, unique);
+    fprintf(out, "quadros simulados: %lu\n", hle_frames);
+    fprintf(out, "últimas funções:\n");
+    for (unsigned long long i = distinct > TRACE ? distinct - TRACE : 0; i < distinct; i++)
+        fprintf(out, "  %08X %s\n", ring[i % TRACE], sym_name(ring[i % TRACE]));
+    fflush(out);
 }
 
-/* o jogo pode ficar preso num laço que nunca volta ao despachante */
-static void watchdog(int sig)
+static void fail(int headless, const char *message)
 {
-    (void)sig;
-    printf("vigia: sem terminar no tempo limite (provável espera por hardware)\n");
-    report(&cpu);
-    _exit(3);
+    fprintf(stderr, "%s\n", message);
+    if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Platinum Resurrection", message, NULL);
+}
+
+/* ROM: argumento (ou arraste sobre o programa), PLAT_ROM ou platinum.nds ao lado */
+static int find_rom(const char *arg)
+{
+    const char *env = getenv("PLAT_ROM");
+    if (arg) return rom_load(arg);
+    if (env) return rom_load(env);
+    if (rom_load("platinum.nds")) return 1;
+    char *base = SDL_GetBasePath(), path[2048];
+    snprintf(path, sizeof path, "%splatinum.nds", base ? base : "");
+    SDL_free(base);
+    return rom_load(path);
 }
 
 int main(int argc, char **argv)
 {
-    const char *extract = argc > 1 ? argv[1] : "extract";
-    const char *names = argc > 2 ? argv[2] : "generated/names.tsv";
-    unsigned long limit = argc > 3 ? strtoul(argv[3], 0, 0) : 20000000ul;
-    verbose = getenv("PLAT_TRACE") != NULL;
-    if (!sym_load(names) || !mem_init(extract)) return 2;
+    static Cpu cpu;
+    int headless = getenv("PLAT_HEADLESS") || getenv("PLAT_SHOTS");
+    const char *rom_arg = NULL;
+    unsigned long long limit = 20000000ull;
+    for (int i = 1; i < argc; i++) {
+        if (headless && argv[i][0] && strspn(argv[i], "0123456789") == strlen(argv[i]))
+            limit = strtoull(argv[i], 0, 10);
+        else
+            rom_arg = argv[i];
+    }
+    if (!find_rom(rom_arg) || !mem_init()) {
+        fail(headless, "ROM não encontrada ou não suportada.\n\nArraste a ROM de Pokemon Platinum "
+                       "(USA Rev 1) sobre o programa, ou coloque-a ao lado dele com o nome platinum.nds.");
+        return 2;
+    }
     hle_init();
-    const char *rom = getenv("PLAT_ROM");
-    if (!hle_load_rom(rom ? rom : "platinum.nds")) return 2;
-    setvbuf(stdout, NULL, _IOLBF, 0);
-    signal(SIGALRM, watchdog);
-    alarm(600);
+    verbose = getenv("PLAT_TRACE") != NULL;
+    tracing = 1;
+    setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
+    if (!headless && !window_open()) {
+        fail(0, SDL_GetError());
+        return 2;
+    }
 
     cpu.ctrl = 0xD3;               /* SVC, interrupções desligadas */
     cpu.pc = 0x02000800u;
     rt_intercept = intercept;
-    rt_run(&cpu, limit);
+    while (!cpu.halted && (!headless || transfers < limit)) {
+        unsigned long long left = headless ? limit - transfers : 1000000;
+        rt_run(&cpu, left > 1000000 ? 1000000 : (unsigned long)left);
+    }
 
-    report(&cpu);
+    report(&cpu, stdout);
+    if (!headless) {                /* guardar o que houve, para corrigir */
+        FILE *log = fopen("platinum-erro.txt", "w");
+        if (log) { report(&cpu, log); fclose(log); }
+        fail(0, "O jogo chegou a um ponto que o port ainda nao suporta.\n"
+                "Envie o arquivo platinum-erro.txt para correcao.");
+        return 1;
+    }
     return 0;
 }

@@ -7,8 +7,6 @@
 #include "host.h"
 
 unsigned long hle_frames;
-static uint8_t *hle_rom;
-static uint32_t hle_rom_size;
 
 static unsigned bank_of(uint32_t mode)
 {
@@ -126,23 +124,13 @@ static void card_read_rom(Cpu *s)
     uint32_t src = s->r[1], dst = s->r[2], len = s->r[3];
     uint32_t callback = mem_r32(s->r[13]), arg = mem_r32(s->r[13] + 4);
     for (uint32_t i = 0; i < len; i++)
-        mem_w8(dst + i, src + i < hle_rom_size ? hle_rom[src + i] : 0xFF);
+        mem_w8(dst + i, src + i < rom_size ? rom_data[src + i] : 0xFF);
     ret(s, 0);
     if (callback) {                  /* chama callback(arg), que volta ao chamador */
         s->r[0] = arg;
         s->thumb = callback & 1;
         s->pc = callback & ~1u;
     }
-}
-
-int hle_load_rom(const char *path)
-{
-    FILE *f = fopen(path, "rb");
-    if (!f) { perror(path); return 0; }
-    hle_rom = malloc(0x10000000);
-    if (hle_rom) hle_rom_size = (uint32_t)fread(hle_rom, 1, 0x10000000, f);
-    fclose(f);
-    return hle_rom_size > 0;
 }
 
 /*
@@ -181,7 +169,12 @@ static void keys_update(unsigned long frame)
         button[n] = 0;
         p = *end == ',' ? end + 1 : end;
     }
-    touching = 0;
+    touching = host_input.touching;
+    touch_x = host_input.x;
+    touch_y = host_input.y;
+    keys &= (uint16_t)~(host_input.keys & 0x03FF);
+    /* X e Y passam pelo ARM7, numa palavra da memória compartilhada */
+    mem_w16(0x027FFFA8u, (uint16_t)(0x2C00 & ~(host_input.keys & 0x0C00)));
     if (button[0] && frame >= at) {
         if (sscanf(button, "T%u/%u", &touch_x, &touch_y) == 2) touching = 1;
         for (int i = 0; i < 10; i++)
@@ -211,6 +204,8 @@ static void os_halt(Cpu *s)
     interrupted = *s;
     hle_frames++;
     if (!(mem_r32(0x04000208u) & 1) || !(mem_r32(0x04000210u) & 1) || !handler) {
+        video_frame(hle_frames);                    /* a janela não pode travar */
+        keys_update(hle_frames);
         ret(s, 0);                                  /* VBlank desligado */
         return;
     }

@@ -7,6 +7,9 @@
 static unsigned char active[MAX_CHUNKS];
 static RtEntry *sorted[MAX_CHUNKS];
 static int ready;
+
+#define CACHE 65536
+static struct { uint32_t key; void (*fn)(Cpu *); } cache[CACHE];
 int (*rt_intercept)(Cpu *);
 
 static int by_pc(const void *a, const void *b)
@@ -40,6 +43,7 @@ void rt_load_overlay(const char *segment)
                 active[j] = 0;
         active[i] = 1;
     }
+    memset(cache, 0, sizeof cache);
 }
 
 void rt_run(Cpu *cpu, unsigned long max_transfers)
@@ -47,12 +51,16 @@ void rt_run(Cpu *cpu, unsigned long max_transfers)
     if (!ready) init();
     while (!cpu->halted && max_transfers--) {
         if (rt_intercept && rt_intercept(cpu)) continue;
+        uint32_t id = cpu->pc | cpu->thumb, slot = (cpu->pc >> 1) & (CACHE - 1);
+        if (cache[slot].key == id && cache[slot].fn) { cache[slot].fn(cpu); continue; }
         RtEntry key = { cpu->pc, cpu->thumb, 0 };
         const RtEntry *hit = 0;
         for (unsigned i = 0; i < rt_chunk_count && !hit; i++)
             if (active[i] && cpu->pc >= rt_chunks[i].start && cpu->pc < rt_chunks[i].end)
                 hit = bsearch(&key, sorted[i], *rt_chunks[i].count, sizeof(RtEntry), by_pc);
         if (!hit) { cpu->halted = RT_HALT_UNKNOWN_PC; return; }
+        cache[slot].key = id;
+        cache[slot].fn = hit->fn;
         hit->fn(cpu);
     }
 }

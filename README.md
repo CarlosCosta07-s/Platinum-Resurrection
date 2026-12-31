@@ -3,9 +3,10 @@
 Port nativo para PC de Pokémon Platinum por **recompilação estática**: o código
 ARM do cartucho é traduzido para C e compilado para o computador.
 
-> **Ainda não é jogável: não há janela, som, 3D nem save.** O código do jogo já
-> roda nativo, desenha as telas 2D em arquivos PNG e aceita botões e toques por
-> roteiro: abertura, título e o começo da introdução do Professor Rowan.
+> **Ainda incompleto: sem 3D, som nem save.** O jogo abre em uma janela, roda a
+> 60 quadros por segundo e aceita teclado e mouse: a introdução inteira funciona
+> e o mapa é alcançado, mas o cenário do mapa é 3D e aparece preto. Feche o
+> jogo e o progresso se perde.
 
 Projeto de fã, sem vínculo com Nintendo, Game Freak, Creatures ou The Pokémon
 Company. Este repositório não contém ROM, arquivos do jogo nem código gerado a
@@ -18,10 +19,10 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Extrair ARM9, ITCM, DTCM, ARM7 e 122 overlays da ROM | pronto |
 | Recompilar ARM9 e overlays para C, guiado pelos símbolos do pret | pronto: 34 mil funções, 5 instruções não reconhecidas |
 | Teste contra CPU emulada | instruções e funções do jogo sem diferenças |
-| Boot sem janela: threads, VBlank, arquivos, overlays | pronto |
-| Imagem 2D (compositor do eidos), salva em PNG | pronto |
-| Botões e toque | só por roteiro |
-| Janela, 3D, som, save | falta |
+| Boot: threads, VBlank, arquivos, overlays | pronto |
+| Imagem 2D (compositor do eidos) | pronto |
+| Janela, teclado e mouse (Windows e Linux) | pronto |
+| 3D, som, save | falta |
 
 ### O que ainda é de mentira
 
@@ -30,34 +31,70 @@ valores fixos (`runtime/hle.c`), e os comandos 3D são descartados, então tudo 
 que é 3D aparece preto. As telas 2D não foram comparadas pixel a pixel com um
 console ou emulador.
 
-## Como usar (Linux ou WSL)
+## Como compilar
 
-Precisa de Python 3.10+, GCC, git e a ROM **Pokémon Platinum USA Rev 1**
-(SHA-1 `0862ec35b24de5c7e2dcb88c9eea0873110d755c`).
+Precisa da ROM **Pokémon Platinum USA Rev 1**
+(SHA-1 `0862ec35b24de5c7e2dcb88c9eea0873110d755c`). A compilação leva alguns
+minutos; o `tools/build.py` baixa os símbolos do
+[pret](https://github.com/pret/pokeplatinum) na primeira vez.
+
+### Windows
+
+1. Instale o [MSYS2](https://www.msys2.org/) e abra o terminal **MSYS2 UCRT64**.
+2. Instale as ferramentas:
+
+   ```sh
+   pacman -S git mingw-w64-ucrt-x86_64-{gcc,python,SDL2,pkgconf}
+   ```
+
+3. Baixe e compile (troque o caminho da ROM; no MSYS2, `C:\` é `/c/`):
+
+   ```sh
+   git clone https://github.com/CarlosCosta07-s/Platinum-Resurrection
+   cd Platinum-Resurrection
+   python tools/build.py /c/Jogos/platinum.nds
+   ```
+
+O resultado é `build/windows/platinum.exe`. Esse caminho no próprio Windows
+ainda não foi testado; o testado é a compilação cruzada no Linux
+(`--windows pasta-do-SDL2-mingw`), com o `.exe` rodando no Wine.
+
+### Linux
 
 ```sh
-git clone --depth 1 -b xmap https://github.com/pret/pokeplatinum pret-xmap
-python3 tools/extract_rom.py "sua_rom.nds"
-python3 tools/import_symbols.py pret-xmap/platinumus.xMAP
-python3 recompiler/recompile.py extract -s extract/symbols.json -o generated
-PLAT_ROM="sua_rom.nds" ./tools/boot.sh      # compila (alguns minutos) e executa
+sudo apt install git gcc python3 pkg-config libsdl2-dev
+python3 tools/build.py sua_rom.nds          # gera build/linux/platinum
+```
 
-pip install unicorn                         # só para os testes
+## Como jogar
+
+Coloque a ROM ao lado do programa com o nome `platinum.nds`, ou arraste a ROM
+sobre o programa.
+
+| DS | Teclado |
+|---|---|
+| Direcional | Setas |
+| A / B | X / Z |
+| X / Y | S / A |
+| L / R | Q / W |
+| Start / Select | Enter / Backspace ou Shift direito |
+| Tela de toque | Clique do mouse na tela de baixo |
+| Acelerar | Segurar Tab |
+| Tela cheia | F11 |
+
+Se o jogo parar em algo que o port não suporta, ele grava `platinum-erro.txt`.
+
+## Testes e diagnóstico
+
+```sh
+pip install unicorn
 python3 tests/test_diff.py --extract extract
 ```
 
-### Ver as telas e apertar botões
-
-```sh
-mkdir -p telas
-PLAT_ROM="sua_rom.nds" PLAT_SHOTS=telas PLAT_EVERY=300 \
-PLAT_KEYS="6300:START,7000:A,9000:T128/82" \
-./build/platinum_boot extract generated/names.tsv 30000000
-```
-
-`PLAT_KEYS` é uma lista em ordem de `quadro:botão` (ou `quadro:Tx/y` para tocar
-na tela de baixo). O último argumento limita quanto o programa roda.
-`PLAT_TRACE=1` lista cada função na primeira vez em que é executada.
+Variáveis de ambiente: `PLAT_HEADLESS=1` roda sem janela (o argumento numérico
+limita os desvios); `PLAT_SHOTS=pasta` e `PLAT_EVERY=n` gravam as telas em PNG;
+`PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro;
+`PLAT_TRACE=1` lista as funções executadas; `PLAT_FPS=1` mostra a velocidade.
 
 ## Licença
 
@@ -67,7 +104,7 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 
 ## Estrutura
 
-- `tools/` extração da ROM, símbolos, compilação e boot
+- `tools/` extração da ROM, símbolos e compilação
 - `recompiler/` tradutor ARM/Thumb para C
 - `runtime/` CPU, despachante, memória e partes nativas do sistema
 - `third_party/eidos/` compositor 2D do eidos
