@@ -73,8 +73,13 @@ static int output_resize(int width, int height)
     texture_w = width;
     texture_h = height;
     SDL_RenderSetLogicalSize(ren, width, height);
-    SDL_SetWindowSize(win, width * output_scale(width, height),
-                      height * output_scale(width, height));
+    {
+        int scale = output_scale(width, height);
+        SDL_SetWindowSize(win, width * scale, height * scale);
+    }
+    /* Um toque iniciado no layout anterior não pode continuar preso. */
+    mouse_down = 0;
+    host_input.touching = 0;
     return 1;
 }
 
