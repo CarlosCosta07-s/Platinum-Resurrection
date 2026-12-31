@@ -65,3 +65,17 @@ jobs:
             third_party/eidos/engine/g3d/texture.c \
             -Wl,--gc-sections -lm -o build/g3d-hw-smoke
           ./build/g3d-hw-smoke
+      - name: Compile and run project-owned camera and quality tests
+        run: |
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror \
+            -Iruntime \
+            -Ithird_party/eidos/sdk \
+            -Ithird_party/eidos/engine/g3d \
+            runtime/quality.c runtime/camera.c tests/test_runtime_options.c \
+            -o build/test-runtime-options
+          ./build/test-runtime-options
+      - name: Compile and run widescreen compositor tests
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror \
+            -Iruntime runtime/ui.c tests/test_ui.c -o build/test-ui
+          ./build/test-ui
