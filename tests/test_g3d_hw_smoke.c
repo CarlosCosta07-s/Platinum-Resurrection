@@ -48,9 +48,16 @@ void eidos_prof_end(int phase, unsigned long long t0) { (void)phase; (void)t0; }
 
 static void write32(u32 addr, u32 value)
 {
+    /* Same memory helper emitted by the ARM-to-C recompiler. */
+    mem_w32(addr, value);
+}
+
+static void write32_raw(u32 addr, u32 value)
+{
+    /* Exercise the SDK's translated pointer/store path as well. */
     volatile u32 *p = (volatile u32 *)bw_ds_ptr(addr);
     if (p == NULL) {
-        fprintf(stderr, "invalid test address: %08x\n", addr);
+        fprintf(stderr, "invalid raw test address: %08x\n", addr);
         return;
     }
     *p = value;
@@ -166,7 +173,7 @@ static int run_textured_quad(void)
 
     length = pack_commands(stream, scene, (u32)(sizeof(scene) / sizeof(scene[0])));
     for (i = 0; i < length; i += 4u)
-        write32(G3D_HW_GXFIFO, bw_rd32(stream + i));
+        write32_raw(G3D_HW_GXFIFO, bw_rd32(stream + i));
     g3d_hw_flush();
 
     frame = g3d_hw_frame();
@@ -190,6 +197,44 @@ static int run_textured_quad(void)
         return 1;
     }
     printf("G3D texture smoke test: PASS (%u pixels, %u colours)\n", covered, unique);
+
+    /* Repeat the exact same textured command list, this time using the
+     * production ARM9 DMA implementation to stream words into GXFIFO. */
+    g3d_hw_reset();
+    bw_io_write16(G3D_HW_DISP3DCNT, 0x0009u);
+    bw_io_write32(G3D_HW_CLEAR_COLOR, clear_color);
+    bw_io_write16(G3D_HW_CLEAR_DEPTH, 0x7FFFu);
+    for (i = 0; i < length; i += 4u)
+        mem_w32(0x02000000u + i, bw_rd32(stream + i));
+    mem_w32(0x040000B0u, 0x02000000u);       /* DMA0 source */
+    mem_w32(0x040000B4u, G3D_HW_GXFIFO);     /* fixed GXFIFO destination */
+    mem_w32(0x040000B8u, 0x84000000u | (2u << 21) | (length / 4u));
+    g3d_hw_flush();
+
+    frame = g3d_hw_frame();
+    covered = 0;
+    unique = 0;
+    memset(colors, 0, sizeof(colors));
+    if (frame == NULL || g3d_hw_frame_count() != 1u) {
+        fprintf(stderr, "DMA GX transfer did not produce a frame\n");
+        return 1;
+    }
+    for (i = 0; i < G3D_SCREEN_W * G3D_SCREEN_H; i++) {
+        const u8 *pixel = frame + i * 4u;
+        u32 key, j;
+        int seen = 0;
+        if (pixel[0] == clear_rgb[0] && pixel[1] == clear_rgb[1] && pixel[2] == clear_rgb[2])
+            continue;
+        covered++;
+        key = ((u32)pixel[0] << 16) | ((u32)pixel[1] << 8) | pixel[2];
+        for (j = 0; j < unique; j++) if (colors[j] == key) { seen = 1; break; }
+        if (!seen && unique < sizeof(colors) / sizeof(colors[0])) colors[unique++] = key;
+    }
+    if (covered < 4000u || unique < 4u) {
+        fprintf(stderr, "DMA textured quad: %u covered pixels, %u unique colours\n", covered, unique);
+        return 1;
+    }
+    printf("G3D DMA texture smoke test: PASS (%u pixels, %u colours)\n", covered, unique);
     return 0;
 }
 
