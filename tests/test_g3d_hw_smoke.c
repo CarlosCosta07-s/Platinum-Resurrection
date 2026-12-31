@@ -235,6 +235,63 @@ static int run_textured_quad(void)
         return 1;
     }
     printf("G3D DMA texture smoke test: PASS (%u pixels, %u colours)\n", covered, unique);
+
+    /*
+     * Protect the existing optional 2x mode without changing the renderer:
+     * replay the same DMA-fed scene and verify the published frame really
+     * has a 2x target and the expected fourfold pixel coverage.
+     */
+    g3d_hw_set_scale(2u);
+    g3d_hw_reset();
+    bw_io_write16(G3D_HW_DISP3DCNT, 0x0009u);
+    bw_io_write32(G3D_HW_CLEAR_COLOR, clear_color);
+    bw_io_write16(G3D_HW_CLEAR_DEPTH, 0x7FFFu);
+    for (i = 0; i < length; i += 4u)
+        mem_w32(0x02000000u + i, bw_rd32(stream + i));
+    mem_w32(0x040000B0u, 0x02000000u);
+    mem_w32(0x040000B4u, G3D_HW_GXFIFO);
+    mem_w32(0x040000B8u, 0x84000000u | (2u << 21) | (length / 4u));
+    g3d_hw_flush();
+
+    frame = g3d_hw_frame();
+    if (frame == NULL || g3d_hw_frame_count() != 1u ||
+        g3d_hw_frame_scale() != 2u) {
+        fprintf(stderr, "2x textured GX list did not publish a 2x frame\n");
+        g3d_hw_set_scale(1u);
+        return 1;
+    }
+
+    covered = 0;
+    unique = 0;
+    memset(colors, 0, sizeof(colors));
+    for (i = 0; i < G3D_SCREEN_W * G3D_SCREEN_H * 4u; i++) {
+        const u8 *pixel = frame + i * 4u;
+        u32 key, j;
+        int seen = 0;
+        if (pixel[0] == clear_rgb[0] && pixel[1] == clear_rgb[1] &&
+            pixel[2] == clear_rgb[2]) {
+            continue;
+        }
+        covered++;
+        key = ((u32)pixel[0] << 16) | ((u32)pixel[1] << 8) | pixel[2];
+        for (j = 0; j < unique; j++) {
+            if (colors[j] == key) {
+                seen = 1;
+                break;
+            }
+        }
+        if (!seen && unique < sizeof(colors) / sizeof(colors[0])) {
+            colors[unique++] = key;
+        }
+    }
+    g3d_hw_set_scale(1u);
+    if (covered < 16000u || unique < 4u) {
+        fprintf(stderr, "2x textured quad: %u covered pixels, %u unique colours\n",
+                covered, unique);
+        return 1;
+    }
+    printf("G3D 2x texture smoke test: PASS (%u pixels, %u colours)\n",
+           covered, unique);
     return 0;
 }
 
