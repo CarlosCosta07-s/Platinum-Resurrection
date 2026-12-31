@@ -318,7 +318,8 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
             case SDL_MOUSEBUTTONUP:
                 if (event.button.button == SDL_BUTTON_LEFT) {
                     int y = event.button.y;
-                    if (y >= SLOT_TOP && y < SLOT_TOP + SLOT_COUNT * (SLOT_H + SLOT_GAP)) {
+                    if (event.button.x >= SLOT_X && event.button.x < SLOT_X + SLOT_W &&
+                        y >= SLOT_TOP && y < SLOT_TOP + SLOT_COUNT * (SLOT_H + SLOT_GAP)) {
                         unsigned row = (unsigned)(y - SLOT_TOP) / (SLOT_H + SLOT_GAP);
                         if (row < SLOT_COUNT) {
                             selected = row;
