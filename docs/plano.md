@@ -75,18 +75,20 @@ O runtime abre o **Save Center**, parte da mesma linguagem visual da nova interf
 
 ## Menus nativos e tela única
 
-A implementação começou pelo menu de pausa e agora também cobre menus simples baseados em `Menu` e `StringList`:
+A implementação começou pelo menu de pausa e agora cobre menus simples baseados em `Menu`/ `StringList` e listas roláveis baseadas em `ListMenu`:
 
 - O hook observa `StartMenu_Main` e lê a lista de opções desbloqueadas, o estado e o cursor da estrutura original.
 - Hooks adicionais em `Menu_ProcessInput` e `Menu_ProcessInputWithSound` reconhecem menus simples `Menu` usados pelo jogo, lendo a `MenuTemplate`, a `StringList`, os textos `String`, a janela e o cursor.
+- O hook de `ListMenu_ProcessInput` lê o layout ARM de 32 bits da estrutura `ListMenu`, incluindo os offsets de `listPos` e `cursorPos`, a janela, os textos e o limite de linhas visíveis. A camada visual distingue `MENU_HEADER` dos itens selecionáveis e acompanha listas já roladas.
 - A renderização nativa redesenha a janela e os textos na tela correspondente, usando as coordenadas e dimensões da `Window`; a lista não é estática nem depende de nomes de opções codificados.
 - A camada visual não recebe entrada, não altera o cursor em memória e não dispara callbacks: navegação, confirmação, cancelamento e ações continuam no código recompilado original.
 - A camada é renderizada tanto no layout DS quanto no modo de tela única. Neste último, o painel da tela inferior cresce temporariamente quando qualquer uma dessas famílias está ativa; o mundo continua visível ao fundo.
 - O menu de pausa foi reimaginado como um painel integral de navegação: lista de categorias à esquerda e área de conteúdo contextual à direita, com cartões, ícones próprios, hierarquia de informação e referências de azul/platinum e dourado.
 - Ao destacar Save, a área de conteúdo abre um Save Center com os quatro slots, o slot ativo e o estado do autosave separado. O comando A ainda encaminha para o fluxo de gravação original do jogo, que salva no slot ativo.
 - Menus simples de escolha/confirmação também adotam a moldura e o destaque da nova identidade, preservando textos, cursor e callback originais.
+- Listas roláveis usam cartões claros, cabeçalhos próprios e seleção azul-prateada com acento dourado; a renderização permanece somente visual e não substitui a navegação original.
 
-**Limites da etapa:** `ListMenu` (listas roláveis), menus específicos de batalha, bolsa, equipe e aplicações maiores ainda exigem migração individual. A aparência de todos os menus ainda não foi validada em execução real com ROM; a CI cobre estruturas e renderização sintéticas. A troca de slot durante a sessão não é oferecida: o slot ativo é selecionado no Save Center antes do boot, e o autosave continua reservado sem política de gravação definida.
+**Limites da etapa:** a camada genérica de `ListMenu` está integrada, mas ainda precisa de verificação visual com a ROM e ajuste fino em variações de layout. Menus específicos de batalha, bolsa, equipe e aplicações maiores ainda exigem migração individual. A aparência de todos os menus ainda não foi validada em execução real com ROM; a CI cobre estruturas e renderização sintéticas. A troca de slot durante a sessão não é oferecida: o slot ativo é selecionado no Save Center antes do boot, e o autosave continua reservado sem política de gravação definida.
 
 ## Sobre o Eidos como base
 
