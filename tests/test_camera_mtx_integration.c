@@ -18,7 +18,7 @@ static void expect_clip_scale(const G3dMtx *clip, fx32 horizontal, fx32 vertical
     for (unsigned i = 0; i < 16u; i++) {
         if (clip->m[i] != expected[i]) {
             fprintf(stderr,
-                    "camera GX integration: matrix[%u] expected %d, got %d\\n",
+                    "camera GX integration: matrix[%u] expected %d, got %d\n",
                     i, (int)expected[i], (int)clip->m[i]);
             exit(1);
         }
