@@ -7,14 +7,14 @@
 /*
  * Câmera PC do Platinum Resurrection.
  *
- * Esta política é implementada pelo próprio port: escolhe um enquadramento
- * 16:9 e aplica a correção diretamente ao clip matrix derivado da matriz de
- * projeção do jogo. Não substitui a câmera de gameplay nem altera as matrizes
- * enviadas pelo código original; o ajuste é aplicado somente ao quadro final
- * de projeção, igualmente usado pelos testes de visibilidade GX.
+ * A política de enquadramento é código do próprio port. O runtime mantém
+ * três presets fixos em fx32 e aplica a correção diretamente ao clip matrix
+ * derivado da projeção que o jogo enviou ao GX. A matriz original do jogo não
+ * é sobrescrita; o mesmo clip transformado alimenta geometria e testes de
+ * visibilidade, para que o culling acompanhe o campo de visão ampliado.
  *
- * O mecanismo matemático é deliberadamente pequeno e determinístico em fx32,
- * evitando floats e mantendo personagens/modelos sem deformação.
+ * A camada GX apenas oferece o ponto genérico de invalidação do cache e chama
+ * plat_camera_adjust_clip(). Não utilizamos os presets de câmera do Eidos.
  */
 enum {
     CAMERA_WIDE = 0,
@@ -24,8 +24,17 @@ enum {
 };
 
 static unsigned g_preset = CAMERA_WIDE;
+static unsigned g_applied_preset = (unsigned)-1;
 static int g_enabled;
-static int g_applied = -1;
+static int g_applied_state = -1;
+
+static const fx32 g_horizontal[CAMERA_PRESET_COUNT] = {
+    3072, 2765, 3379
+};
+
+static const fx32 g_vertical[CAMERA_PRESET_COUNT] = {
+    4096, 3686, 4506
+};
 
 void plat_camera_init(void)
 {
@@ -46,42 +55,31 @@ void plat_camera_apply(int single_screen)
 {
     int state = single_screen ? 1 : 0;
 
-    if (g_applied != state) {
+    if (g_applied_state != state ||
+        (state && g_applied_preset != g_preset)) {
         g_enabled = state;
-        g_applied = state;
+        g_applied_state = state;
+        g_applied_preset = state ? g_preset : (unsigned)-1;
         g3d_mtx_view_invalidate();
-    } else if (g_enabled && g_applied == 1) {
-        /* A preset may have changed since the previous call. */
-        static unsigned last_preset = (unsigned)-1;
-        if (last_preset != g_preset) {
-            last_preset = g_preset;
-            g3d_mtx_view_invalidate();
-        }
     }
 }
 
 void plat_camera_adjust_clip(G3dMtx *clip)
 {
-    static const fx32 horizontal[CAMERA_PRESET_COUNT] = {
-        3072, 2765, 3379
-    };
-    static const fx32 vertical[CAMERA_PRESET_COUNT] = {
-        4096, 3686, 4506
-    };
     unsigned row;
 
     if (clip == NULL || !g_enabled) return;
 
     /*
-     * Matriz row-major / vetores-linha: cada coluna é um eixo de saída.
-     * Reduzir X abre o campo horizontal; alterar Y na mesma proporção
-     * controla o zoom sem mudar a relação de aspecto 16:9.
+     * Matrizes row-major / vetores-linha: as colunas 0 e 1 controlam X e Y
+     * do espaço de clip. Reduzir X amplia o campo horizontal; Y acompanha
+     * o zoom dos presets amplo/aproximado sem deformar o conteúdo.
      */
     for (row = 0; row < 4; row++) {
         clip->m[row * 4u] = FX_MUL(clip->m[row * 4u],
-                                   horizontal[g_preset]);
+                                   g_horizontal[g_preset]);
         clip->m[row * 4u + 1u] = FX_MUL(clip->m[row * 4u + 1u],
-                                        vertical[g_preset]);
+                                        g_vertical[g_preset]);
     }
 }
 
