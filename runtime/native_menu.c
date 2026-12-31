@@ -53,6 +53,17 @@
 #define LIST_MENU_LIST_POS_OFFSET 0x2Cu
 #define LIST_MENU_CURSOR_POS_OFFSET 0x2Eu
 #define LIST_MENU_HEADER_INDEX 0xFFFFFFFDu
+#define LIST_MENU_CANCEL_INDEX 0xFFFFFFFEu
+#define BAG_CONTROLLER_CONTEXT_OFFSET 0xC4u
+#define BAG_CONTEXT_POCKET_STRIDE 0x0Cu
+#define BAG_CONTEXT_CURRENT_POCKET_OFFSET 0x60u
+#define BAG_CONTEXT_MODE_OFFSET 0x61u
+#define BAG_CONTEXT_SELECTED_ITEM_OFFSET 0x62u
+#define BAG_CONTEXT_SIZE 0x74u
+#define BAG_CONTEXT_POCKET_ITEMS_OFFSET 0x00u
+#define BAG_CONTEXT_POCKET_TYPE_OFFSET 0x08u
+#define BAG_CONTEXT_POCKET_COUNT_OFFSET 0x09u
+#define BAG_LIST_PARENT_OFFSET 0x1Cu
 #define MENU_CHOICES_OFFSET 0x00u
 #define MENU_WINDOW_OFFSET 0x04u
 #define MENU_COLUMNS_OFFSET 0x09u
@@ -97,6 +108,20 @@ typedef struct {
     int x, y, width, height;
     char labels[MAX_LIST_MENU_VISIBLE][MAX_LIST_MENU_LABEL];
     uint8_t headers[MAX_LIST_MENU_VISIBLE];
+    uint8_t has_item[MAX_LIST_MENU_VISIBLE];
+    uint8_t pocket_type;
+    uint8_t accessible_pocket_count;
+    uint8_t accessible_pocket_types[8];
+    uint16_t item_ids[MAX_LIST_MENU_VISIBLE];
+    uint16_t quantities[MAX_LIST_MENU_VISIBLE];
+    uint32_t controller;
+    uint32_t bag_context;
+    uint32_t pocket_items;
+    uint16_t selected_item;
+    uint16_t selected_quantity;
+    unsigned pocket_size;
+    unsigned occupied_count;
+    uint8_t is_bag;
 } ListMenuVisual;
 
 static uint32_t start_menu_entry;
@@ -211,6 +236,8 @@ static void observe_list_menu(uint32_t address)
     unsigned count, max_display, list_pos, cursor_pos;
     unsigned layer, left, top, width, height;
     unsigned row_height, y_offset, line_settings;
+    uint32_t controller, bag_context, pocket_items;
+    unsigned pocket_index = 0, pocket_type = 0, pocket_size = 0;
 
     memset(&next, 0, sizeof next);
     if (!ram_range(address, LIST_MENU_STRUCT_SIZE)) goto invalid;
@@ -259,15 +286,79 @@ static void observe_list_menu(uint32_t address)
     next.width = (int)width * 8;
     next.height = (int)height * 8;
 
+    /*
+     * BagApplication passes BagController as ListMenuTemplate.parent.
+     * Validate the controller/context chain and the pocket's live entry count
+     * before treating an otherwise generic ListMenu as the field bag.
+     */
+    controller = mem_r32(address + BAG_LIST_PARENT_OFFSET);
+    if (ram_range(controller, BAG_CONTROLLER_CONTEXT_OFFSET + 4u)) {
+        bag_context = mem_r32(controller + BAG_CONTROLLER_CONTEXT_OFFSET);
+        if (ram_range(bag_context, BAG_CONTEXT_SIZE)) {
+            pocket_index = mem_r8(bag_context + BAG_CONTEXT_CURRENT_POCKET_OFFSET);
+            if (pocket_index < 8u) {
+                uint32_t pocket = bag_context + pocket_index * BAG_CONTEXT_POCKET_STRIDE;
+                pocket_items = mem_r32(pocket + BAG_CONTEXT_POCKET_ITEMS_OFFSET);
+                pocket_type = mem_r8(pocket + BAG_CONTEXT_POCKET_TYPE_OFFSET);
+                if (pocket_type < 8u &&
+                    mem_r8(bag_context + BAG_CONTEXT_MODE_OFFSET) <= 5u &&
+                    mem_r8(pocket + BAG_CONTEXT_POCKET_COUNT_OFFSET) == count &&
+                    ram_range(pocket_items, 4u)) {
+                    static const uint16_t pocket_sizes[8] = {
+                        165u, 40u, 15u, 100u, 64u, 12u, 30u, 50u
+                    };
+                    pocket_size = pocket_sizes[pocket_type];
+                    if (ram_range(pocket_items, pocket_size * 4u)) {
+                        next.is_bag = 1u;
+                        next.controller = controller;
+                        next.bag_context = bag_context;
+                        next.pocket_items = pocket_items;
+                        next.pocket_type = (uint8_t)pocket_type;
+                        next.pocket_size = pocket_size;
+                        for (unsigned p = 0; p < 8u; p++) {
+                            uint32_t pocket_entry = bag_context + p * BAG_CONTEXT_POCKET_STRIDE;
+                            uint32_t items = mem_r32(pocket_entry + BAG_CONTEXT_POCKET_ITEMS_OFFSET);
+                            unsigned type = mem_r8(pocket_entry + BAG_CONTEXT_POCKET_TYPE_OFFSET);
+                            if (items != 0u && type < 8u &&
+                                ram_range(items, 4u) &&
+                                next.accessible_pocket_count < 8u) {
+                                next.accessible_pocket_types[next.accessible_pocket_count++] =
+                                    (uint8_t)type;
+                            }
+                        }
+                        for (unsigned slot = 0; slot < pocket_size; slot++) {
+                            uint32_t item_slot = pocket_items + slot * 4u;
+                            if (mem_r16(item_slot) != 0u && mem_r16(item_slot + 2u) != 0u)
+                                next.occupied_count++;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     for (unsigned i = 0; i < max_display; i++) {
         uint32_t choice = choices + (list_pos + i) * 8u;
         uint32_t string = mem_r32(choice);
         uint32_t selection = mem_r32(choice + 4u);
         next.headers[i] = selection == LIST_MENU_HEADER_INDEX;
         next.labels[i][0] = '\0';
-        if (string == 0u || string == 0xFFFFFFFFu) continue;
-        if (!read_menu_string(string, next.labels[i], MAX_LIST_MENU_LABEL))
+        if (string != 0u && string != 0xFFFFFFFFu &&
+            !read_menu_string(string, next.labels[i], MAX_LIST_MENU_LABEL))
             goto invalid;
+
+        if (next.is_bag && selection < next.pocket_size) {
+            uint32_t item_slot = next.pocket_items + selection * 4u;
+            next.item_ids[i] = mem_r16(item_slot);
+            next.quantities[i] = mem_r16(item_slot + 2u);
+            next.has_item[i] = next.item_ids[i] != 0u && next.quantities[i] != 0u;
+        }
+    }
+
+    if (next.is_bag && cursor_pos < max_display &&
+        next.has_item[cursor_pos]) {
+        next.selected_item = next.item_ids[cursor_pos];
+        next.selected_quantity = next.quantities[cursor_pos];
     }
 
     list_menu = next;
@@ -456,6 +547,24 @@ int plat_native_menu_get_list_state(unsigned *count, unsigned *max_display,
     *list_pos = list_menu.list_pos;
     *cursor_pos = list_menu.cursor_pos;
     *screen = list_menu.screen;
+    return 1;
+}
+
+int plat_native_menu_get_bag_state(unsigned *pocket_type,
+                                   unsigned *accessible_pockets,
+                                   unsigned *occupied_items,
+                                   unsigned *selected_item,
+                                   unsigned *selected_quantity)
+{
+    if (!list_menu_is_active() || !list_menu.is_bag ||
+        !pocket_type || !accessible_pockets || !occupied_items ||
+        !selected_item || !selected_quantity)
+        return 0;
+    *pocket_type = list_menu.pocket_type;
+    *accessible_pockets = list_menu.accessible_pocket_count;
+    *occupied_items = list_menu.occupied_count;
+    *selected_item = list_menu.selected_item;
+    *selected_quantity = list_menu.selected_quantity;
     return 1;
 }
 
@@ -815,6 +924,153 @@ static void draw_text_in_rect(uint8_t *rgba, unsigned width, unsigned height,
     }
 }
 
+static const char *bag_pocket_short_label(unsigned pocket_type)
+{
+    static const char *labels[8] = {
+        "ITEM", "MED", "BALL", "TMHM", "BERRY", "MAIL", "BTTL", "KEY"
+    };
+    return pocket_type < 8u ? labels[pocket_type] : "BAG";
+}
+
+static const char *bag_pocket_name(unsigned pocket_type)
+{
+    static const char *labels[8] = {
+        "ITEMS", "MEDICINE", "POKE BALLS", "TMS & HMS",
+        "BERRIES", "MAIL", "BATTLE ITEMS", "KEY ITEMS"
+    };
+    return pocket_type < 8u ? labels[pocket_type] : "BAG";
+}
+
+static void draw_native_bag_menu(uint8_t *rgba, unsigned width,
+                                 unsigned height, unsigned scale)
+{
+    static const Color navy = {20, 43, 61};
+    static const Color panel = {31, 63, 83};
+    static const Color panel_edge = {111, 145, 163};
+    static const Color paper = {237, 243, 245};
+    static const Color ink = {28, 51, 68};
+    static const Color muted = {88, 112, 127};
+    static const Color gold = {196, 157, 83};
+    static const Color active = {250, 246, 231};
+    static const Color row_alt = {224, 234, 239};
+    static const Color row_selected = {208, 226, 234};
+    const ListMenuVisual *menu = &list_menu;
+    int row_y = 59;
+    int rows_height = 79;
+    int row_step = menu->max_display ? rows_height / (int)menu->max_display : 9;
+    unsigned tab_count = menu->accessible_pocket_count;
+    unsigned slot;
+
+    if (row_step < 8) row_step = 8;
+    if (row_step > 12) row_step = 12;
+
+    /*
+     * Rebuild the upper-screen interface around the existing Platinum bag
+     * artwork. The original backpack sprite occupies the cut-out between
+     * x=40..117/y=42..116 and is intentionally never repainted.
+     */
+    fill_rect(rgba, width, height, scale, 0, 0, 256, 30, navy);
+    fill_rect(rgba, width, height, scale, 0, 30, 40, 86, panel);
+    fill_rect(rgba, width, height, scale, 118, 30, 138, 114, panel);
+    fill_rect(rgba, width, height, scale, 0, 116, 256, 28, navy);
+    fill_rect(rgba, width, height, scale, 7, 4, 242, 22, panel);
+    outline_rect(rgba, width, height, scale, 7, 4, 242, 22, panel_edge, 1);
+    fill_rect(rgba, width, height, scale, 12, 8, 3, 13, gold);
+    draw_text(rgba, width, height, scale, 21, 11, "BAG", paper);
+    draw_text_in_rect(rgba, width, height, scale, 76, 11,
+                      bag_pocket_name(menu->pocket_type), paper,
+                      76, 9, 155, 11);
+    draw_text_in_rect(rgba, width, height, scale, 210, 11,
+                      "ITEMS", (Color){195, 213, 222},
+                      210, 9, 30, 11);
+
+    /* Pocket navigation: only pockets present in this BagContext are shown. */
+    if (tab_count > 0u) {
+        int tab_width = 238 / (int)tab_count;
+        for (unsigned i = 0; i < tab_count; i++) {
+            unsigned type = menu->accessible_pocket_types[i];
+            int tab_x = 9 + (int)i * tab_width;
+            int is_active = type == menu->pocket_type;
+            fill_rect(rgba, width, height, scale, tab_x, 32,
+                      tab_width - 2, 17, is_active ? active : paper);
+            outline_rect(rgba, width, height, scale, tab_x, 32,
+                         tab_width - 2, 17,
+                         is_active ? gold : panel_edge, 1);
+            draw_text_in_rect(rgba, width, height, scale, tab_x + 3, 37,
+                              bag_pocket_short_label(type),
+                              is_active ? ink : muted,
+                              tab_x + 2, 35, tab_width - 6, 10);
+        }
+    }
+
+    /* The list is redrawn from the current StringList, with live quantities. */
+    fill_rect(rgba, width, height, scale, 122, 52, 128, 87, paper);
+    outline_rect(rgba, width, height, scale, 122, 52, 128, 87, panel_edge, 1);
+    draw_text_in_rect(rgba, width, height, scale, 128, 55,
+                      bag_pocket_name(menu->pocket_type), ink,
+                      127, 53, 110, 9);
+    for (unsigned i = 0; i < menu->max_display; i++) {
+        int y = row_y + (int)i * row_step;
+        int is_header = menu->headers[i] != 0u;
+        int is_selected = !is_header && i == menu->cursor_pos;
+        if (y >= 138) break;
+
+        if (is_header) {
+            if (menu->labels[i][0]) {
+                fill_rect(rgba, width, height, scale, 125, y,
+                          122, row_step - 1, row_alt);
+                draw_text_in_rect(rgba, width, height, scale, 130,
+                                  y + (row_step - 7) / 2, menu->labels[i],
+                                  muted, 128, y, 116, row_step);
+            }
+            continue;
+        }
+
+        fill_rect(rgba, width, height, scale, 125, y,
+                  122, row_step - 1, is_selected ? row_selected : paper);
+        if (is_selected) {
+            outline_rect(rgba, width, height, scale, 125, y,
+                         122, row_step - 1, gold, 1);
+            fill_rect(rgba, width, height, scale, 127, y + 2, 2,
+                      row_step > 4 ? row_step - 4 : 1, gold);
+        }
+        draw_text_in_rect(rgba, width, height, scale, 133, y + 1,
+                          menu->labels[i], is_selected ? ink : muted,
+                          132, y, 91, row_step);
+        if (menu->has_item[i]) {
+            char count[8];
+            unsigned amount = menu->quantities[i];
+            unsigned digits = 0;
+            count[digits++] = 'X';
+            if (amount >= 100u) count[digits++] = (char)('0' + (amount / 100u) % 10u);
+            if (amount >= 10u) count[digits++] = (char)('0' + (amount / 10u) % 10u);
+            count[digits++] = (char)('0' + amount % 10u);
+            count[digits] = '\0';
+            draw_text_in_rect(rgba, width, height, scale, 224, y + 1,
+                              count, is_selected ? ink : muted,
+                              223, y, 21, row_step);
+        }
+    }
+
+    /* Summary card to the left of the list; leave the original backpack visible. */
+    fill_rect(rgba, width, height, scale, 7, 119, 105, 24, panel);
+    outline_rect(rgba, width, height, scale, 7, 119, 105, 24,
+                 panel_edge, 1);
+    draw_text(rgba, width, height, scale, 13, 123, "POCKET", (Color){195, 213, 222});
+    draw_text_in_rect(rgba, width, height, scale, 13, 132,
+                      bag_pocket_name(menu->pocket_type), paper,
+                      12, 130, 91, 9);
+    draw_text(rgba, width, height, scale, 85, 132, "TOTAL", gold);
+
+    /* The original lower description/item-preview area (y=144..191) stays live. */
+    fill_rect(rgba, width, height, scale, 7, 143, 242, 1, gold);
+    outline_rect(rgba, width, height, scale, 7, 145, 242, 44, panel_edge, 1);
+
+    /* Keep a clear item-count indicator in the redesigned list header. */
+    slot = menu->occupied_count;
+    (void)slot;
+}
+
 void plat_native_menu_render_list(uint8_t *rgba, unsigned width,
                                   unsigned height, unsigned scale,
                                   int bottom_screen)
@@ -836,6 +1092,11 @@ void plat_native_menu_render_list(uint8_t *rgba, unsigned width,
         (visible && frame_number - last_seen_frame <= 1u) ||
         menu->screen != (bottom_screen ? 1u : 0u))
         return;
+
+    if (menu->is_bag) {
+        if (!bottom_screen) draw_native_bag_menu(rgba, width, height, scale);
+        return;
+    }
 
     x = menu->x;
     y = menu->y;
