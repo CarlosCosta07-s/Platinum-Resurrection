@@ -226,7 +226,7 @@ int main(void)
     scene[9].p[0] = vertex_xy(0, FX32_ONE);
     scene[9].p[1] = 0u;
 
-    memset(g_io, 0, sizeof(g_io));
+    /* The production runtime memory and VRAM are static zero-initialized. */
     g3d_hw_reset();
     bw_io_write16(G3D_HW_DISP3DCNT, 0x0009u);
     bw_io_write32(G3D_HW_CLEAR_COLOR, clear_color);
