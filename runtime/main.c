@@ -8,6 +8,9 @@
 #include <string.h>
 #include "host.h"
 #include "hw3d.h"
+#include "camera.h"
+#include "quality.h"
+#include "ui.h"
 
 #define TRACE 16
 
@@ -104,6 +107,9 @@ int main(int argc, char **argv)
         return 2;
     }
     g3d_hw_reset();                /* FIFO, registradores e rasterizador 3D */
+    plat_quality_init();           /* escala interna 3D (PLAT_3D_SCALE) */
+    plat_camera_init();            /* presets de enquadramento */
+    plat_camera_apply(plat_ui_single_enabled());
     hle_init();
     verbose = getenv("PLAT_TRACE") != NULL;
     tracing = 1;
