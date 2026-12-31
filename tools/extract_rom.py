@@ -61,6 +61,8 @@ def extract(rom: bytes, outdir: Path):
         (outdir / f"{name}.bin").write_bytes(data)
         segments.append(dict(name=name, file=f"{name}.bin", addr=addr, size=len(data), **extra))
 
+    (outdir / "header.bin").write_bytes(rom[:0x200])   # o firmware deixa uma cópia na RAM
+
     a9_off, a9_entry, a9_ram, a9_size = struct.unpack_from("<4I", rom, 0x20)
     arm9 = rom[a9_off:a9_off + a9_size]
     pos = arm9.find(NITROCODE)
@@ -70,7 +72,9 @@ def extract(rom: bytes, outdir: Path):
     al_start, al_end, al_data, _, _, comp_end = struct.unpack_from("<6I", arm9, params)
     if comp_end:
         cut = comp_end - a9_ram
-        arm9 = blz_decompress(arm9[:cut]) + arm9[cut:]
+        arm9 = bytearray(blz_decompress(arm9[:cut]) + arm9[cut:])
+        struct.pack_into("<I", arm9, params + 20, 0)   # já descomprimido: o crt0 não deve repetir
+        arm9 = bytes(arm9)
 
     # Blocos de autoload (ITCM/DTCM): o crt0 os copia para fora do ARM9.
     src = al_data - a9_ram
@@ -79,7 +83,7 @@ def extract(rom: bytes, outdir: Path):
         name = "itcm" if addr < 0x02000000 else "dtcm"
         save(name, arm9[src:src + size], addr, bss=bss, kind="static")
         src += size
-    save("arm9", arm9[:al_data - a9_ram], a9_ram, entry=a9_entry, kind="static")
+    save("arm9", arm9, a9_ram, entry=a9_entry, kind="static")
 
     a7_off, a7_entry, a7_ram, a7_size = struct.unpack_from("<4I", rom, 0x30)
     save("arm7", rom[a7_off:a7_off + a7_size], a7_ram, entry=a7_entry, kind="arm7")

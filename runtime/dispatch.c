@@ -7,6 +7,7 @@
 static unsigned char active[MAX_CHUNKS];
 static RtEntry *sorted[MAX_CHUNKS];
 static int ready;
+int (*rt_intercept)(Cpu *);
 
 static int by_pc(const void *a, const void *b)
 {
@@ -45,6 +46,7 @@ void rt_run(Cpu *cpu, unsigned long max_transfers)
 {
     if (!ready) init();
     while (!cpu->halted && max_transfers--) {
+        if (rt_intercept && rt_intercept(cpu)) continue;
         RtEntry key = { cpu->pc, cpu->thumb, 0 };
         const RtEntry *hit = 0;
         for (unsigned i = 0; i < rt_chunk_count && !hit; i++)

@@ -18,6 +18,8 @@ typedef struct RtChunk {
 extern const RtChunk rt_chunks[];
 extern const unsigned rt_chunk_count;
 
+/* Gancho do hospedeiro, chamado antes de cada desvio; devolve 1 se tratou. */
+extern int (*rt_intercept)(Cpu *cpu);
 /* Ativa um overlay e desativa os que ocupam os mesmos endereços. */
 void rt_load_overlay(const char *segment);
 /* Executa até halted != 0 ou até `max_transfers` desvios. */

@@ -2,6 +2,7 @@
 # Compila todo o C gerado (não liga um executável do jogo; isso precisa do runtime de hardware).
 set -e
 cd "$(dirname "$0")/.."
+rm -rf build/obj build/libplatinum_arm9.a
 mkdir -p build/obj
 JOBS=${JOBS:-$(nproc)}
 sed 's/\.c$//' generated/files.txt | xargs -P "$JOBS" -I{} \

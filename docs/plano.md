@@ -2,16 +2,13 @@
 
 ## Próximos passos
 
-1. **Mapa de memória** do DS (RAM, ITCM, DTCM, VRAM, registradores) e boot a
-   partir de `0x02000800`, registrando o primeiro ponto em que o jogo espera o
-   hardware. O `crt0` ainda enxerga o campo `compressed_static_end`; o runtime
-   precisa zerá-lo, porque o ARM9 extraído já está descomprimido.
-2. **SDK**: interrupções, DMA, timers, divisão/raiz, threads, cartão (arquivos
-   e save) e a conversa com o ARM7 (IPC).
-3. **Vídeo 2D e 3D, som e entrada**, aproveitando o
-   [eidos](https://github.com/Project-Holon/eidos) (`engine/g2d`, `engine/g3d`,
-   `engine/audio`, `sdk/arm7`). O eidos é GPLv3: ao incorporar esse código, este
+1. **Imagem 2D**: ligar o `engine/g2d` do
+   [eidos](https://github.com/Project-Holon/eidos) à VRAM e aos registradores
+   que o jogo já preenche, incluindo o mapeamento dos bancos de VRAM, e salvar
+   quadros em arquivo. O eidos é GPLv3: ao incorporar esse código, este
    repositório precisa adotar a mesma licença.
+2. **Janela e entrada** (SDL): botões e toque.
+3. **3D** (`engine/g3d`), **save** e **som**.
 
 ## Sobre o eidos como base
 

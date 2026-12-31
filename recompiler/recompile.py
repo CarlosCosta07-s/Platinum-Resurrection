@@ -8,6 +8,7 @@ função C cobre as instruções alcançáveis a partir de uma entrada; chamadas
 desvios indiretos voltam ao despachante (runtime/dispatch.c).
 """
 import argparse
+import bisect
 import json
 import struct
 from pathlib import Path
@@ -67,15 +68,22 @@ def jump_table(seg, addr, mode, seen):
         if h & 0xFF87 == 0x4487 and seg.has(addr - 10, 12) and seg.u16(addr - 6) & 0xFFC0 == 0x88C0:
             n = bound(addr - 10)
             table = addr + 2
-            for i in range(n or 0):
-                if seg.has(table + 2 * i):
-                    off = arm2c.sext(seg.u16(table + 2 * i), 16)
-                    out.append((addr + 4 + off) & ~1)
+            end = None          # sem "cmp": a tabela acaba no primeiro destino
+            for i in range(n or 512):
+                entry = table + 2 * i
+                if not seg.has(entry) or (n is None and end is not None and entry >= end):
+                    break
+                dest = (addr + 4 + arm2c.sext(seg.u16(entry), 16)) & ~1
+                out.append(dest)
+                if dest > table:
+                    end = dest if end is None else min(end, dest)
     else:
         w = seg.u32(addr)
         if w & 0x0FFFFFF0 == 0x008FF100:          # addXX pc, pc, rX, lsl #2
-            n = bound(addr)
-            out = [addr + 8 + 4 * i for i in range(n or 0)]
+            branches = 0                 # a tabela costuma ser uma fila de "b"
+            while seg.has(addr + 8 + 4 * branches, 4) and seg.u32(addr + 8 + 4 * branches) >> 24 == 0xEA:
+                branches += 1
+            out = [addr + 8 + 4 * i for i in range(max(bound(addr) or 0, branches))]
     return [t for t in out if seg.has(t)]
 
 
@@ -156,6 +164,76 @@ def analyze(segments, statics):
     return funcs
 
 
+def analyze_symbols(segments, symbols):
+    """Com o mapa de símbolos não há heurística: cada função é traduzida inteira."""
+    funcs = {s.name: {} for s in segments}
+    outside = []
+    for seg in segments:
+        table = symbols.get(seg.name)
+        if not table:
+            continue
+        marks = [(a, k) for a, k in table["map"]]
+        starts = [a for a, _ in marks]
+        for addr, size, name in table["funcs"]:
+            i = bisect.bisect_right(starts, addr) - 1
+            if i < 0 or marks[i][1] == "d" or not seg.has(addr):
+                continue
+            mode = 1 if marks[i][1] == "t" else 0
+            kind = marks[i][1]
+            insns, entries, a, end = {}, {addr}, addr, addr + size
+            computed = False
+            while a < end and seg.has(a, 2 if mode else 4):
+                j = bisect.bisect_right(starts, a) - 1
+                if marks[j][1] != kind:          # piscina de literais / dados
+                    if j + 1 >= len(marks):
+                        break
+                    a = marks[j + 1][0]
+                    continue
+                ins = seg.decode(a, mode)
+                insns[a] = ins
+                if ins.returns_to is not None:
+                    entries.add(ins.returns_to)
+                dests = jump_table(seg, a, mode, insns)
+                entries.update(dests)
+                if not dests and "{ s->pc = (" in ins.code:
+                    computed = True     # salto calculado sem tabela (ex.: divisão)
+                a += ins.size
+                if mode and dests:          # a tabela de 16 bits fica logo após o salto
+                    a += 2 * len(dests)
+            if computed:            # pode entrar em qualquer instrução
+                entries.update(insns)
+            funcs[seg.name][(addr, mode)] = (insns, entries)
+            outside += [(seg.name, t, mode) for x in insns.values() for t in x.branches if t not in insns]
+    # chamadas para código sem símbolo (pontes criadas pelo linker): descobrir
+    statics = [s for s in segments if s.meta.get("kind") == "static"]
+    by_name = {s.name: s for s in segments}
+    covered = {(n, a, m) for n, fs in funcs.items() for (_, m), (i, _) in fs.items() for a in i}
+    pending = [(by_name[n], t, m) for n, fs in funcs.items() for i, _ in fs.values()
+               for x in i.values() for t, m in x.calls]
+    while pending:
+        seg, target, mode = pending.pop()
+        owner = seg if seg.has(target) else next((s for s in statics if s.has(target)), None)
+        if owner is None or (owner.name, target, mode) in covered:
+            continue
+        insns, entries, calls = walk(owner, target, mode)
+        if insns:
+            funcs[owner.name][(target, mode)] = (insns, entries)
+            covered.update((owner.name, a, mode) for a in insns)
+            pending += [(owner, t, m) for t, m in calls]
+    # desvios para o meio de outra função viram entradas dela
+    owners = {}
+    for seg_name, by_key in funcs.items():
+        for (_, mode), (insns, entries) in by_key.items():
+            for a in insns:
+                owners.setdefault((seg_name, a, mode), entries)
+    outside += [(n, t, m) for n, fs in funcs.items() for i, _ in fs.values()
+                for x in i.values() for t, m in x.calls]
+    for key in outside:
+        if key in owners:
+            owners[key].add(key[1])
+    return funcs
+
+
 def emit_function(name, mode, insns, entries):
     lines = [f"static void {name}(Cpu *s)", "{", "    switch (s->pc) {"]
     lines += [f"    case 0x{e:08X}u: goto L_{e:08X};" for e in sorted(entries) if e in insns]
@@ -224,6 +302,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("extract", type=Path)
     ap.add_argument("-o", "--out", type=Path, default=Path("generated"))
+    ap.add_argument("-s", "--symbols", type=Path, help="JSON de tools/import_symbols.py")
     args = ap.parse_args()
     manifest = json.loads((args.extract / "manifest.json").read_text())
     segments = []
@@ -233,7 +312,12 @@ def main():
         meta = dict(m)
         segments.append(Segment(m["name"], m["addr"], (args.extract / m["file"]).read_bytes(), meta))
     statics = [s for s in segments if s.meta["kind"] == "static"]
-    funcs = analyze(segments, statics)
+    if args.symbols:
+        symbols = json.loads(args.symbols.read_text())
+        funcs = analyze_symbols(segments, symbols)
+    else:
+        symbols = {}
+        funcs = analyze(segments, statics)
 
     args.out.mkdir(parents=True, exist_ok=True)
     for old in args.out.glob("*.c"):
@@ -253,6 +337,8 @@ def main():
     index += ["};", "const unsigned rt_chunk_count = sizeof rt_chunks / sizeof rt_chunks[0];"]
     (args.out / "segments.c").write_text("\n".join(index) + "\n")
     files.append("segments")
+    rows = sorted((a, seg, n) for seg, t in symbols.items() for a, _, n in t["funcs"])
+    (args.out / "names.tsv").write_text("".join(f"{a:08X}\t{seg}\t{n}\n" for a, seg, n in rows))
     (args.out / "files.txt").write_text("".join(f + ".c\n" for f in files))
     (args.out / "stats.json").write_text(json.dumps(stats, indent=1))
     total = {k: sum(v[k] for v in stats.values()) for k in ("functions", "code_bytes", "size", "undefined")}

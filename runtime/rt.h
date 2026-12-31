@@ -9,6 +9,8 @@ typedef struct Cpu {
     uint32_t pc;              /* próximo endereço a executar */
     uint32_t thumb;           /* 1 = modo Thumb */
     uint32_t halted;          /* != 0 para o despachante (RT_HALT_*) */
+    uint32_t ctrl;            /* CPSR sem as flags: modo, T, F, I */
+    uint32_t bank[6][3];      /* r13, r14 e SPSR de cada modo */
 } Cpu;
 
 enum { RT_HALT_STOP = 1, RT_HALT_UNKNOWN_PC, RT_HALT_UNDEFINED };
