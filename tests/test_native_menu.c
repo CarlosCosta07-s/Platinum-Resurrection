@@ -3,8 +3,11 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "rt.h"
+#include "save_store.h"
+#include "save_compat.h"
 
 #define RAM_BASE 0x02000000u
 #define RAM_SIZE 0x00010000u
@@ -51,6 +54,8 @@ void mem_w32(uint32_t address, uint32_t value)
 
 int main(void)
 {
+    char directory[] = "/tmp/platinum-native-menu-XXXXXX";
+    uint8_t *payload;
     const uint32_t entry = 0x0203AC44u;
     const uint32_t task = RAM_BASE + 0x100u;
     const uint32_t start_menu = RAM_BASE + 0x200u;
@@ -69,6 +74,15 @@ int main(void)
     uint8_t generic_top_2x[512u * 384u * 4u] = {0};
     uint8_t generic_bottom[256u * 192u * 4u] = {0};
     unsigned count = 0, cursor = 0;
+
+    assert(mkdtemp(directory) != NULL);
+    assert(save_store_init(directory) == SAVE_STORE_OK);
+    assert(save_compat_init(SAVE_STORE_SLOT_1) == SAVE_COMPAT_OK);
+    payload = calloc(SAVE_COMPAT_FLASH_SIZE, 1u);
+    assert(payload != NULL);
+    assert(save_store_write(SAVE_STORE_SLOT_2, payload,
+                            SAVE_COMPAT_FLASH_SIZE) == SAVE_STORE_OK);
+    free(payload);
 
     plat_native_menu_init(entry, process_entry, process_sound_entry);
     mem_w32(task + 0x0Cu, start_menu);
@@ -167,6 +181,24 @@ int main(void)
     plat_native_menu_observe(process_sound_entry, basic_menu);
     assert(!plat_native_menu_is_active());
 
-    puts("Native Platinum start and standard menu replacement tests: PASS");
+    /* A opção SAVE abre o painel com slots reais, sem escrever no autosave. */
+    mem_w8(start_menu + 0x30u, 4u);
+    mem_w8(start_menu + 0x31u, 1u);
+    mem_w8(start_menu + 0x32u, 2u);
+    mem_w8(start_menu + 0x33u, 5u);
+    mem_w8(menu_object + 0x15u, 0u);
+    plat_native_menu_observe(entry, task);
+    assert(plat_native_menu_is_active());
+    memset(framebuffer, 0, sizeof framebuffer);
+    plat_native_menu_render(framebuffer, 256u, 192u, 1u);
+    assert(framebuffer[((size_t)69u * 256u + 109u) * 4u + 3u] == 255u);
+    {
+        SaveStoreInfo info;
+        assert(save_store_get_info(SAVE_STORE_SLOT_2, &info) == SAVE_STORE_OK);
+        assert(info.payload_size == SAVE_COMPAT_FLASH_SIZE);
+        assert(save_compat_active_slot() == 1u);
+    }
+
+    puts("Native Platinum redesigned menu and save-center tests: PASS");
     return 0;
 }

@@ -16,6 +16,8 @@
 #include <string.h>
 
 #include "rt.h"
+#include "save_store.h"
+#include "save_compat.h"
 
 #define MAIN_RAM_START 0x02000000u
 #define MAIN_RAM_END   0x02400000u
@@ -466,11 +468,7 @@ static void draw_icon(uint8_t *rgba, unsigned width, unsigned height,
                   (Color){232, 238, 241});
     } else if (option == 6) {
         fill_rect(rgba, width, height, scale, x + 3, y + 4, 6, 2,
-                  (Color){242, 245, 242});
-    }
-}
-
-static const char *option_label(uint8_t option)
+   static const char *option_label(uint8_t option)
 {
     static const char *labels[] = {
         "POKEDEX", "POKEMON", "BAG", "TRAINER CARD", "SAVE",
@@ -479,64 +477,232 @@ static const char *option_label(uint8_t option)
     return option < sizeof labels / sizeof labels[0] ? labels[option] : "UNKNOWN";
 }
 
+static void draw_text_in_rect(uint8_t *rgba, unsigned width, unsigned height,
+                              unsigned scale, int x, int y, const char *text,
+                              Color color, int clip_x, int clip_y,
+                              int clip_width, int clip_height);
+
+static void draw_badge(uint8_t *rgba, unsigned width, unsigned height,
+                       unsigned scale, int x, int y, int w, int h,
+                       Color fill, Color edge)
+{
+    fill_rect(rgba, width, height, scale, x, y, w, h, fill);
+    outline_rect(rgba, width, height, scale, x, y, w, h, edge, 1);
+}
+
+static void draw_menu_icon(uint8_t *rgba, unsigned width, unsigned height,
+                           unsigned scale, uint8_t option, int x, int y)
+{
+    static const Color outlines[9] = {
+        {66, 93, 119}, {66, 93, 119}, {89, 78, 64},
+        {111, 94, 55}, {66, 93, 119}, {75, 91, 103},
+        {67, 104, 81}, {96, 78, 118}, {96, 89, 76}
+    };
+    static const Color fills[9] = {
+        {218, 104, 96}, {220, 117, 108}, {205, 165, 102},
+        {221, 190, 111}, {120, 171, 202}, {157, 177, 188},
+        {139, 183, 142}, {174, 151, 199}, {175, 162, 142}
+    };
+    Color border = outlines[option < 9u ? option : 0u];
+    Color face = fills[option < 9u ? option : 0u];
+
+    fill_rect(rgba, width, height, scale, x, y, 13, 13, border);
+    fill_rect(rgba, width, height, scale, x + 1, y + 1, 11, 11, face);
+    fill_rect(rgba, width, height, scale, x + 2, y + 2, 9, 1,
+              (Color){246, 249, 250});
+    fill_rect(rgba, width, height, scale, x + 2, y + 10, 9, 1,
+              (Color){50, 76, 96});
+    if (option == 4u) {
+        fill_rect(rgba, width, height, scale, x + 3, y + 3, 7, 7,
+                  (Color){236, 243, 246});
+        fill_rect(rgba, width, height, scale, x + 4, y + 4, 5, 5,
+                  (Color){110, 154, 182});
+        fill_rect(rgba, width, height, scale, x + 5, y + 5, 3, 1,
+                  (Color){244, 247, 247});
+    } else if (option == 2u) {
+        fill_rect(rgba, width, height, scale, x + 3, y + 4, 7, 5,
+                  (Color){239, 226, 190});
+        fill_rect(rgba, width, height, scale, x + 4, y + 3, 5, 2,
+                  (Color){128, 95, 56});
+    } else if (option == 1u) {
+        fill_rect(rgba, width, height, scale, x + 3, y + 6, 7, 1,
+                  (Color){42, 63, 78});
+        fill_rect(rgba, width, height, scale, x + 5, y + 4, 3, 5,
+                  (Color){248, 248, 240});
+    } else {
+        fill_rect(rgba, width, height, scale, x + 5, y + 4, 3, 5,
+                  (Color){247, 249, 249});
+        fill_rect(rgba, width, height, scale, x + 4, y + 5, 5, 3,
+                  (Color){247, 249, 249});
+    }
+}
+
+static void save_slot_visual(SaveStoreSlot slot, const char **label,
+                             Color *status_color)
+{
+    SaveStoreInfo info;
+    SaveStoreResult result = save_store_get_info(slot, &info);
+
+    *label = "READ ERROR";
+    *status_color = (Color){214, 119, 111};
+    if (result == SAVE_STORE_EMPTY) {
+        *label = "EMPTY";
+        *status_color = (Color){111, 169, 190};
+    } else if (result == SAVE_STORE_OK) {
+        if (info.payload_size != SAVE_COMPAT_FLASH_SIZE) {
+            *label = "UNSUPPORTED";
+            *status_color = (Color){210, 151, 91};
+        } else if (info.recovered_from_backup) {
+            *label = "RECOVERABLE";
+            *status_color = (Color){211, 174, 92};
+        } else {
+            *label = "SAVED DATA";
+            *status_color = (Color){119, 178, 139};
+        }
+    } else if (result == SAVE_STORE_CORRUPT) {
+        *label = "CORRUPT";
+        *status_color = (Color){209, 101, 99};
+    }
+}
+
+static void draw_save_center(uint8_t *rgba, unsigned width, unsigned height,
+                             unsigned scale)
+{
+    static const Color ink = {28, 50, 67};
+    static const Color muted = {86, 111, 128};
+    static const Color card = {224, 235, 241};
+    static const Color gold = {190, 151, 78};
+    unsigned active = save_compat_active_slot();
+
+    draw_text(rgba, width, height, scale, 111, 42, "SAVE CENTER", ink);
+    draw_text(rgba, width, height, scale, 111, 54, "MANUAL ARCHIVE", muted);
+
+    for (unsigned i = 0; i < SAVE_STORE_MANUAL_SLOT_COUNT; i++) {
+        const char *status;
+        Color status_color;
+        int x = 108 + (int)(i % 2u) * 68;
+        int y = 68 + (int)(i / 2u) * 31;
+        int is_active = active == i + 1u;
+
+        save_slot_visual((SaveStoreSlot)i, &status, &status_color);
+        draw_badge(rgba, width, height, scale, x, y, 63, 27,
+                   is_active ? (Color){249, 245, 229} : card,
+                   is_active ? gold : (Color){143, 169, 185});
+        draw_text(rgba, width, height, scale, x + 5, y + 4,
+                  i == 0 ? "SLOT 01" : i == 1 ? "SLOT 02" :
+                  i == 2 ? "SLOT 03" : "SLOT 04",
+                  is_active ? ink : muted);
+        draw_text_in_rect(rgba, width, height, scale, x + 5, y + 15,
+                          status, status_color, x + 4, y + 14, 55, 8);
+        if (is_active) {
+            fill_rect(rgba, width, height, scale, x + 55, y + 4, 3, 3, gold);
+        }
+    }
+
+    {
+        const char *status;
+        Color status_color;
+        save_slot_visual(SAVE_STORE_AUTOSAVE, &status, &status_color);
+        draw_badge(rgba, width, height, scale, 108, 133, 131, 18,
+                   (Color){211, 226, 234}, (Color){137, 165, 183});
+        draw_text(rgba, width, height, scale, 113, 138, "AUTO", ink);
+        draw_text_in_rect(rgba, width, height, scale, 141, 138,
+                          status, status_color, 140, 136, 94, 12);
+    }
+    draw_text(rgba, width, height, scale, 110, 156,
+              active ? "SAVE USES ACTIVE SLOT" : "NO ACTIVE SLOT", muted);
+}
+
 void plat_native_menu_render(uint8_t *rgba, unsigned width, unsigned height,
                              unsigned scale)
 {
-    static const Color shadow = {20, 37, 54};
-    static const Color outer = {29, 59, 82};
-    static const Color frame = {226, 237, 243};
-    static const Color inner = {104, 149, 175};
-    static const Color paper = {219, 232, 240};
-    static const Color selected = {244, 247, 245};
-    static const Color selected_edge = {198, 157, 78};
-    static const Color text = {28, 52, 70};
-    static const Color muted = {69, 94, 111};
-    int panel_height;
+    static const Color navy = {19, 42, 60};
+    static const Color dark = {28, 57, 77};
+    static const Color outer = {54, 91, 116};
+    static const Color pale = {224, 236, 243};
+    static const Color paper = {236, 243, 247};
+    static const Color gold = {196, 157, 83};
+    static const Color ink = {29, 53, 71};
+    static const Color muted = {83, 109, 126};
+    const unsigned selected_option =
+        option_count && cursor_position < option_count ? option_ids[cursor_position] : 0u;
+    int list_y = 52;
 
     if (!rgba || scale < 1 || scale > 2 || !plat_native_menu_is_active() ||
         width != DS_WIDTH * scale || height != DS_HEIGHT * scale)
         return;
 
-    panel_height = 6 + (int)option_count * ROW_HEIGHT;
-    fill_rect(rgba, width, height, scale,
-              WINDOW_X + 2, WINDOW_Y + 3, WINDOW_WIDTH, panel_height, shadow);
-    fill_rect(rgba, width, height, scale,
-              WINDOW_X - 2, WINDOW_Y - 2, WINDOW_WIDTH + 4, panel_height + 4, outer);
-    fill_rect(rgba, width, height, scale,
-              WINDOW_X - 1, WINDOW_Y - 1, WINDOW_WIDTH + 2, panel_height + 2, frame);
-    outline_rect(rgba, width, height, scale,
-                 WINDOW_X - 1, WINDOW_Y - 1, WINDOW_WIDTH + 2, panel_height + 2,
-                 inner, 1);
-    fill_rect(rgba, width, height, scale,
-              WINDOW_X + 1, WINDOW_Y + 1, WINDOW_WIDTH - 2, panel_height - 2, paper);
+    /* Painel integral: o menu substitui a composição antiga, não só uma janela. */
+    fill_rect(rgba, width, height, scale, 0, 0, 256, 192, navy);
+    fill_rect(rgba, width, height, scale, 0, 0, 256, 24, dark);
+    fill_rect(rgba, width, height, scale, 0, 23, 256, 1, gold);
+    fill_rect(rgba, width, height, scale, 4, 4, 248, 184, outer);
+    fill_rect(rgba, width, height, scale, 6, 6, 244, 180, pale);
+    fill_rect(rgba, width, height, scale, 8, 8, 240, 16, dark);
+    fill_rect(rgba, width, height, scale, 8, 26, 88, 140, paper);
+    fill_rect(rgba, width, height, scale, 99, 26, 149, 140, paper);
+    outline_rect(rgba, width, height, scale, 8, 26, 88, 140,
+                 (Color){157, 181, 194}, 1);
+    outline_rect(rgba, width, height, scale, 99, 26, 149, 140,
+                 (Color){157, 181, 194}, 1);
+
+    draw_text(rgba, width, height, scale, 13, 12, "PLATINUM", paper);
+    draw_text(rgba, width, height, scale, 170, 12, "FIELD CONSOLE", pale);
+    fill_rect(rgba, width, height, scale, 13, 30, 32, 2, gold);
+    draw_text(rgba, width, height, scale, 13, 38, "JOURNEY", muted);
 
     for (unsigned i = 0; i < option_count; i++) {
-        int row_y = WINDOW_Y + 3 + (int)i * ROW_HEIGHT;
-        int is_selected = i == cursor_position;
-        fill_rect(rgba, width, height, scale,
-                  WINDOW_X + 3, row_y, WINDOW_WIDTH - 6, ROW_HEIGHT - 1,
-                  is_selected ? selected : paper);
-        if (is_selected) {
-            outline_rect(rgba, width, height, scale,
-                         WINDOW_X + 3, row_y, WINDOW_WIDTH - 6, ROW_HEIGHT - 1,
-                         selected_edge, 1);
-        } else {
-            fill_rect(rgba, width, height, scale,
-                      WINDOW_X + 4, row_y + ROW_HEIGHT - 2,
-                      WINDOW_WIDTH - 8, 1, frame);
+        int row_y = list_y + (int)i * 16;
+        int active = i == cursor_position;
+        Color row_fill = active ? (Color){249, 246, 232} : paper;
+        Color row_edge = active ? gold : (Color){209, 223, 232};
+        fill_rect(rgba, width, height, scale, 11, row_y, 82, 15, row_fill);
+        if (active) {
+            outline_rect(rgba, width, height, scale, 11, row_y, 82, 15, row_edge, 1);
+            fill_rect(rgba, width, height, scale, 13, row_y + 3, 2, 9, gold);
         }
+        draw_menu_icon(rgba, width, height, scale, option_ids[i], 18, row_y + 1);
+        draw_text_in_rect(rgba, width, height, scale, 36, row_y + 5,
+                          option_label(option_ids[i]), active ? ink : muted,
+                          35, row_y + 3, 56, 9);
+    }
 
-        draw_icon(rgba, width, height, scale, option_ids[i],
-                  WINDOW_X + 7, row_y + 6);
-        if (is_selected) {
-            fill_rect(rgba, width, height, scale,
-                      WINDOW_X + 20, row_y + 9, 2, 1, selected_edge);
-            fill_rect(rgba, width, height, scale,
-                      WINDOW_X + 21, row_y + 8, 1, 3, selected_edge);
-        }
-        draw_text(rgba, width, height, scale,
-                  WINDOW_X + 29, row_y + 8, option_label(option_ids[i]),
-                  is_selected ? text : muted);
+    if (selected_option == 4u) {
+        draw_save_center(rgba, width, height, scale);
+    } else {
+        const char *heading = option_label((uint8_t)selected_option);
+        static const char *details[] = {
+            "RECORDED SPECIES AND DISCOVERIES",
+            "PARTY, STATUS AND POKEMON DETAILS",
+            "ITEMS, KEY ITEMS AND IMPORTANT TOOLS",
+            "TRAINER PROFILE AND JOURNEY RECORDS",
+            "SAVE DATA AND MANUAL SLOT OVERVIEW",
+            "GAMEPLAY AND PRESENTATION SETTINGS",
+            "RETURN TO THE CURRENT GAME FLOW",
+            "COMMUNICATION AND LOCAL FEATURES",
+            "LEAVE THE CURRENT ACTIVITY"
+        };
+        draw_menu_icon(rgba, width, height, scale, (uint8_t)selected_option, 111, 45);
+        draw_text_in_rect(rgba, width, height, scale, 130, 49, heading,
+                          ink, 130, 46, 108, 12);
+        draw_text(rgba, width, height, scale, 111, 69, "SELECTED SECTION", muted);
+        draw_text_in_rect(rgba, width, height, scale, 111, 84,
+                          details[selected_option < 9u ? selected_option : 0u],
+                          ink, 110, 80, 132, 26);
+        fill_rect(rgba, width, height, scale, 111, 119, 128, 1,
+                  (Color){194, 211, 221});
+        draw_text(rgba, width, height, scale, 111, 128, "A  OPEN", ink);
+        draw_text(rgba, width, height, scale, 174, 128, "B  BACK", muted);
+    }
+
+    fill_rect(rgba, width, height, scale, 8, 169, 240, 14, dark);
+    fill_rect(rgba, width, height, scale, 8, 169, 240, 1, gold);
+    draw_text(rgba, width, height, scale, 15, 173, "A CONFIRM", pale);
+    draw_text(rgba, width, height, scale, 92, 173, "B BACK", (Color){177, 198, 209});
+    draw_text(rgba, width, height, scale, 164, 173, "START MENU", gold);
+}
+
+          is_selected ? text : muted);
     }
 }
 
@@ -569,15 +735,15 @@ void plat_native_menu_render_standard(uint8_t *rgba, unsigned width,
                                       unsigned height, unsigned scale,
                                       int bottom_screen)
 {
-    static const Color shadow = {20, 37, 54};
-    static const Color outer = {29, 59, 82};
-    static const Color frame = {226, 237, 243};
-    static const Color inner = {104, 149, 175};
-    static const Color paper = {219, 232, 240};
-    static const Color selected = {244, 247, 245};
-    static const Color selected_edge = {198, 157, 78};
+    static const Color shadow = {17, 34, 49};
+    static const Color outer = {32, 67, 91};
+    static const Color frame = {226, 238, 244};
+    static const Color inner = {121, 157, 179};
+    static const Color paper = {235, 242, 246};
+    static const Color selected = {250, 246, 230};
+    static const Color selected_edge = {196, 157, 83};
     static const Color text = {28, 52, 70};
-    static const Color muted = {69, 94, 111};
+    static const Color muted = {76, 101, 118};
     const StandardMenu *menu = &standard_menu;
     int x, y, w, h, row_step;
     unsigned column_step;
@@ -600,6 +766,13 @@ void plat_native_menu_render_standard(uint8_t *rgba, unsigned width,
     fill_rect(rgba, width, height, scale, x, y, w, h, outer);
     fill_rect(rgba, width, height, scale, x + 2, y + 2, w - 4, h - 4, frame);
     fill_rect(rgba, width, height, scale, x + 4, y + 4, w - 8, h - 8, paper);
+    if (h >= 48) {
+        fill_rect(rgba, width, height, scale, x + 4, y + 4,
+                  w - 8, 11, (Color){38, 77, 103});
+        draw_text_in_rect(rgba, width, height, scale, x + 8, y + 6,
+                          "CHOICE", (Color){241, 247, 249},
+                          x + 7, y + 5, w - 14, 9);
+    }
     outline_rect(rgba, width, height, scale, x + 2, y + 2, w - 4, h - 4,
                  inner, 1);
 
@@ -613,7 +786,7 @@ void plat_native_menu_render_standard(uint8_t *rgba, unsigned width,
         unsigned column = i / menu->rows;
         unsigned row = i % menu->rows;
         int cell_x = x + (int)column * (int)column_step;
-        int cell_y = y + menu->text_y + (int)row * row_step;
+        int cell_y = y + (h >= 48 ? 17 : 4) + (int)row * row_step;
         int cell_w = menu->columns > 1u ? (int)column_step : w;
         int cell_h = row_step;
         int is_selected = !menu->suppress_cursor && i == menu->cursor;
@@ -633,12 +806,15 @@ void plat_native_menu_render_standard(uint8_t *rgba, unsigned width,
                          cell_w, cell_h - 1, selected_edge, 1);
         }
 
-        text_x = x + menu->text_x + (int)column * (int)column_step;
-        text_y = cell_y + 1;
-        if (text_x < cell_x + 2) text_x = cell_x + 2;
+        if (is_selected) {
+            fill_rect(rgba, width, height, scale, cell_x + 2, cell_y + 2,
+                      2, cell_h > 5 ? cell_h - 4 : 1, selected_edge);
+        }
+        text_x = cell_x + 7;
+        text_y = cell_y + 3;
         draw_text_in_rect(rgba, width, height, scale, text_x, text_y,
                           menu->labels[i], is_selected ? text : muted,
-                          cell_x + 2, cell_y + 1,
-                          cell_w - 4, cell_h > 3 ? cell_h - 2 : 1);
+                          cell_x + 6, cell_y + 1,
+                          cell_w - 8, cell_h > 3 ? cell_h - 2 : 1);
     }
 }
