@@ -106,7 +106,7 @@ int main(int argc, char **argv)
     if (!hle_load_rom(rom ? rom : "platinum.nds")) return 2;
     setvbuf(stdout, NULL, _IOLBF, 0);
     signal(SIGALRM, watchdog);
-    alarm(120);
+    alarm(600);
 
     cpu.ctrl = 0xD3;               /* SVC, interrupções desligadas */
     cpu.pc = 0x02000800u;

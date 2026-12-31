@@ -1,10 +1,11 @@
 /* Mapa de memória do ARM9 e os poucos registradores já imitados. */
 #include <stdlib.h>
 #include <string.h>
+#include "dsmem.h"
 #include "host.h"
 
 static uint8_t main_ram[0x400000], itcm[0x8000], dtcm[0x4000], wram[0x8000];
-static uint8_t io[0x2000], pal[0x800], vram[0x1000000], oam[0x800], sink[8];
+static uint8_t io[0x2000], pal[0x800], oam[0x800], sink[8];
 static uint32_t dtcm_base = 0x027E0000u, vcount;
 static uint32_t cp15_dtcm = 0x027E000Au;
 
@@ -27,7 +28,12 @@ static uint8_t *at(uint32_t a, unsigned n)
         if ((a & 0xFFFFFF) + n <= sizeof io) return io + (a & 0xFFFFFF);
         break;
     case 0x05: return pal + (a & (sizeof pal - n));
-    case 0x06: return vram + (a & (sizeof vram - n));
+    case 0x06: {                              /* depende de VRAMCNT_A..I */
+        uint8_t *p = vram_ptr(a & ~(n - 1));
+        if (p) return p;
+        memset(sink, 0, sizeof sink);         /* nenhum banco: lê zero */
+        return sink;
+    }
     case 0x07: return oam + (a & (sizeof oam - n));
     case 0x08: case 0x09: case 0x0A:          /* slot de GBA vazio */
         memset(sink, 0xFF, sizeof sink);
@@ -94,6 +100,7 @@ static void io_write(uint32_t a, uint32_t v, unsigned n)
 {
     if (a == 0x04000214u) { put(a, get(a, n) & ~v, n); return; }  /* IF: escrever 1 limpa */
     put(a, v, n);
+    if (a + n > 0x04000240u && a < 0x0400024Au) vram_touch();
     math_update(a);
     if (a >= 0x040000B0u && a < 0x040000E0u && (a + n - 0x040000B0u) % 12 == 0)
         dma_start((a - 0x040000B0u) / 12);
@@ -144,4 +151,22 @@ int mem_init(const char *dir)
     put(0x04000130u, 0x03FFu, 2);       /* botões soltos (0 = apertado) */
     put(0x027FFFA8u, 0x2C00u, 2);       /* X, Y soltos; tampa aberta */
     return got > 0 && head == 0x170;
+}
+
+/* ------------------------------------------- o que o renderizador 2D lê */
+
+const uint8_t *mem_io(void) { return io; }
+
+volatile u8 *bw_io(u32 a) { return io + (a & (sizeof io - 1)); }
+u32  bw_io_read32(u32 a) { return get(a, 4); }
+void bw_io_write32(u32 a, u32 v) { put(a, v, 4); }
+
+void *bw_ds_try_ptr(u32 a)
+{
+    switch (a >> 24) {
+    case 0x05: return pal + (a & (sizeof pal - 1));
+    case 0x06: return vram_ptr(a);
+    case 0x07: return oam + (a & (sizeof oam - 1));
+    default:   return NULL;
+    }
 }

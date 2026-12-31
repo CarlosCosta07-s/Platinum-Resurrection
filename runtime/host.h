@@ -4,6 +4,10 @@
 #include "rt_dispatch.h"
 
 int  mem_init(const char *extract_dir);
+const uint8_t *mem_io(void);
+uint8_t *vram_ptr(uint32_t addr);
+void vram_touch(void);
+void video_frame(unsigned long frame);   /* salva o quadro, se pedido */
 uint32_t mem_dtcm_base(void);
 const char *sym_name(uint32_t addr);
 int  sym_load(const char *path);

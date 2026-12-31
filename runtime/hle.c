@@ -156,6 +156,55 @@ int hle_load_rom(const char *path)
 static Cpu interrupted;
 static uint32_t wake_thread;
 
+/*
+ * Entrada roteirizada, para testar sem janela:
+ * PLAT_KEYS="9000:START,9600:A,9700:T128/82" (quadro:botão ou toque x/y na
+ * tela de baixo). Cada entrada dura 8 quadros.
+ */
+static unsigned touch_x, touch_y, touching;
+
+static void keys_update(unsigned long frame)
+{
+    static const char *names[] = { "A", "B", "SELECT", "START", "RIGHT", "LEFT", "UP", "DOWN", "R", "L" };
+    static const char *p;
+    static unsigned long at;
+    static char button[16];
+    uint16_t keys = 0x03FF;                      /* 0 = apertado */
+    if (!p) { p = getenv("PLAT_KEYS"); if (!p) p = ""; }
+    while (!button[0] || frame >= at + 8) {      /* o roteiro está em ordem */
+        char *end;
+        size_t n = 0;
+        if (!*p) { button[0] = 0; break; }
+        at = strtoul(p, &end, 10);
+        if (*end == ':') end++;
+        while (*end && *end != ',' && n < sizeof button - 1) button[n++] = *end++;
+        button[n] = 0;
+        p = *end == ',' ? end + 1 : end;
+    }
+    touching = 0;
+    if (button[0] && frame >= at) {
+        if (sscanf(button, "T%u/%u", &touch_x, &touch_y) == 2) touching = 1;
+        for (int i = 0; i < 10; i++)
+            if (!strcmp(button, names[i])) keys &= (uint16_t)~(1u << i);
+    }
+    mem_w16(0x04000130u, keys);
+}
+
+/* TPData = x, y, touch, validity. Já devolvemos coordenadas de tela... */
+static void tp_wait_result(Cpu *s)
+{
+    uint16_t v[4] = { touching ? touch_x : 0, touching ? touch_y : 0, touching, 0 };
+    for (int i = 0; i < 4; i++) mem_w16(s->r[0] + 2 * i, v[i]);
+    ret(s, 0);
+}
+
+/* ...por isso a calibração só copia a leitura. */
+static void tp_calibrated_point(Cpu *s)
+{
+    for (int i = 0; i < 4; i++) mem_w16(s->r[0] + 2 * i, mem_r16(s->r[1] + 2 * i));
+    ret(s, 0);
+}
+
 static void os_halt(Cpu *s)
 {
     uint32_t handler = mem_r32(IRQ_TABLE);          /* bit 0: VBlank */
@@ -174,6 +223,8 @@ static void os_halt(Cpu *s)
 
 static void irq_return(Cpu *s)
 {
+    video_frame(hle_frames);
+    keys_update(hle_frames);
     set_mode(s, interrupted.ctrl);
     memcpy(s->r, interrupted.r, sizeof s->r);
     s->n = interrupted.n; s->z = interrupted.z; s->c = interrupted.c; s->v = interrupted.v;
@@ -197,13 +248,6 @@ static void overlay_started(uint32_t info)
     printf("overlay %u carregado no quadro %lu\n", (unsigned)id, hle_frames);
 }
 
-/* Toque: por enquanto a caneta nunca encosta. TPData = x, y, touch, validity. */
-static void tp_wait_result(Cpu *s)
-{
-    for (int i = 0; i < 4; i++) mem_w16(s->r[0] + 2 * i, 0);
-    ret(s, 0);
-}
-
 /* MI_SendGXCommandAsync(dma, origem, bytes, callback, arg): envia tudo já.
  * O motor 3D ainda não existe, então os comandos são descartados pela porta. */
 static void send_gx_command(Cpu *s)
@@ -218,19 +262,34 @@ static void send_gx_command(Cpu *s)
     }
 }
 
+
+/*
+ * Som: o jogo manda listas de comandos ao ARM7 (canal 7 da FIFO) e espera o
+ * contador de listas concluídas avançar. Sem áudio, cada lista conta na hora.
+ */
+static uint32_t sound_lists_done;
+
+static void pxi_send(Cpu *s)
+{
+    if (s->r[0] == 7 && s->r[1] >= 0x02000000u) sound_lists_done++;
+    ret(s, 0);
+}
+
+static void snd_finished_tag(Cpu *s) { ret(s, sound_lists_done); }
+
 static struct { const char *name; void (*fn)(Cpu *); uint32_t addr; } hooks[] = {
     { "OS_SaveContext", os_save_context, 0 },
     { "OS_LoadContext", os_load_context, 0 },
     { "PXI_InitFifo", return_zero, 0 },
     { "PXI_IsCallbackReady", return_one, 0 },
-    { "PXI_SendWordByFifo", return_zero, 0 },
+    { "PXI_SendWordByFifo", pxi_send, 0 },
+    { "SNDi_GetFinishedCommandTag", snd_finished_tag, 0 },
     { "CARDi_ReadRom", card_read_rom, 0 },
     { "TP_RequestSamplingAsync", return_zero, 0 },
     { "TP_WaitRawResult", tp_wait_result, 0 },
+    { "TP_GetCalibratedPoint", tp_calibrated_point, 0 },
     { "CARDi_Request", return_one, 0 },       /* chip de save (ARM7): ainda vazio */
     { "OS_Halt", os_halt, 0 },
-    { "SND_WaitForCommandProc", return_zero, 0 },   /* som (ARM7): ainda mudo */
-    { "SND_IsFinishedCommandTag", return_one, 0 },
     { "MI_SendGXCommandAsync", send_gx_command, 0 },
     { "PM_GetBackLight", return_zero, 0 },
     { "PM_SetBackLight", return_zero, 0 },
