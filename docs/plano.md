@@ -1,5 +1,29 @@
 # Plano
 
+## Modo de uma tela
+
+Primeira fundação integrada em `runtime/ui.c` e `runtime/ui.h`:
+
+- composição 512x288 (16:9), mantendo a imagem superior 4:3 sem deformá-la;
+- preenchimento lateral escurecido derivado da própria cena;
+- tela inferior original em painel flutuante;
+- mapeamento dos cliques do painel para o touchscreen DS (256x192);
+- alternância com F10 e seleção inicial por `PLAT_LAYOUT=single`.
+
+**Limites desta etapa:** ainda não há receitas que reconheçam cenas/overlays de Platinum, redesenho dos menus, nem ampliação real do frustum/campo de visão 3D. A tela inferior continua sendo a imagem original do jogo. O layout DS tradicional continua sendo o fallback.
+
+## Próximos passos técnicos
+
+1. **Validar o primeiro layout em execução** em 16:9 e em janelas redimensionadas; confirmar clique, arrasto e liberação do toque.
+2. **Campo de visão 3D:** estudar o caminho de projeção/captura do GX para ampliar o mundo sem esticar o framebuffer DS nem alterar cenas 2D.
+3. **Estado do jogo Platinum:** mapear overlays e estruturas relevantes a partir de `pret/pokeplatinum`, com verificações de limites antes de ler memória.
+4. **Receitas de interface:** começar pela exploração e pelo menu X; depois equipe, mochila, lojas, Pokédex, PC e batalha.
+5. **Kit visual próprio:** painéis, linhas, listas, foco de teclado/controle, rolagem e temas consistentes; todas as ações devem continuar acionando a lógica original do jogo.
+
+O Eidos serve como referência de arquitetura e como origem dos componentes genéricos já compatíveis com a GPLv3. As receitas ligadas a overlays e layouts de Black/White não devem ser copiadas para Platinum.
+
+## Histórico do plano
+
 ## Próximos passos
 
 1. **Batalhas e mais mapas**: jogar além da primeira cidade e corrigir o que
