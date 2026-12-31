@@ -33,16 +33,34 @@ static const SDL_Scancode keys[12][2] = {
     { SDL_SCANCODE_S, 0 }, { SDL_SCANCODE_A, 0 },
 };
 
-static int output_scale(int width, int height)
+/*
+ * Mantém escala inteira sempre que há espaço; quando a resolução interna
+ * excede a área útil (por exemplo DS 2x em tela pequena), reduz suavemente
+ * a janela para caber sem cortar conteúdo.
+ */
+static void output_window_size(int width, int height, int *out_w, int *out_h)
 {
     SDL_Rect area = { 0, 0, 1280, 800 };
-    int sx, sy, scale;
+    int max_w, max_h;
+    double sx, sy, scale;
 
     SDL_GetDisplayUsableBounds(0, &area);
-    sx = (area.w - 40) / width;
-    sy = (area.h - 60) / height;
+    max_w = area.w - 40;
+    max_h = area.h - 60;
+    if (max_w < 1) max_w = 1;
+    if (max_h < 1) max_h = 1;
+
+    sx = (double)max_w / (double)width;
+    sy = (double)max_h / (double)height;
     scale = sx < sy ? sx : sy;
-    return scale < 1 ? 1 : scale;
+    if (scale >= 1.0) {
+        int integer_scale = (int)scale;
+        scale = integer_scale < 1 ? 1.0 : (double)integer_scale;
+    }
+    *out_w = (int)((double)width * scale + 0.5);
+    *out_h = (int)((double)height * scale + 0.5);
+    if (*out_w < 1) *out_w = 1;
+    if (*out_h < 1) *out_h = 1;
 }
 
 static void apply_texture_filter(void)
@@ -87,7 +105,7 @@ static void find_controller(void)
 
 int window_open(void)
 {
-    int scale;
+    int window_w, window_h;
     const char *filter = getenv("PLAT_FILTER");
 
     linear_filter = filter != NULL && strcmp(filter, "linear") == 0;
@@ -96,9 +114,9 @@ int window_open(void)
     SDL_GameControllerEventState(SDL_ENABLE);
     find_controller();
 
-    scale = output_scale(256, 384);
+    output_window_size(256, 384, &window_w, &window_h);
     win = SDL_CreateWindow("Platinum Resurrection", SDL_WINDOWPOS_CENTERED,
-                           SDL_WINDOWPOS_CENTERED, 256 * scale, 384 * scale,
+                           SDL_WINDOWPOS_CENTERED, window_w, window_h,
                            SDL_WINDOW_RESIZABLE);
     if (!win) return 0;
     ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
@@ -118,7 +136,7 @@ int window_active(void) { return win != NULL; }
 static int output_resize(int width, int height)
 {
     SDL_Texture *next;
-    int scale;
+    int window_w, window_h;
 
     if (width == texture_w && height == texture_h) return 1;
     next = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32,
@@ -131,8 +149,8 @@ static int output_resize(int width, int height)
     SDL_RenderSetLogicalSize(ren, width, height);
     apply_texture_filter();
 
-    scale = output_scale(width, height);
-    SDL_SetWindowSize(win, width * scale, height * scale);
+    output_window_size(width, height, &window_w, &window_h);
+    SDL_SetWindowSize(win, window_w, window_h);
 
     /* Um toque iniciado no layout anterior não pode continuar preso. */
     mouse_down = 0;
