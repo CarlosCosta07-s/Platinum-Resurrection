@@ -92,10 +92,15 @@ static int valid_memory_range(uint32_t address, uint32_t size)
 uint32_t save_compat_card_load(uint32_t flash_address, uint32_t destination,
                                uint32_t size)
 {
-    if (!initialized || !has_saved_data ||
-        !valid_flash_range(flash_address, size) ||
+    if (!initialized || !valid_flash_range(flash_address, size) ||
         !valid_memory_range(destination, size))
         return 0;
+
+    /* Flash apagada lê como 0xFF; uma partida nova não é erro de I/O. */
+    if (!has_saved_data) {
+        for (uint32_t i = 0; i < size; i++) mem_w8(destination + i, 0xFFu);
+        return 1;
+    }
     for (uint32_t i = 0; i < size; i++)
         mem_w8(destination + i, flash_image[flash_address + i]);
     return 1;

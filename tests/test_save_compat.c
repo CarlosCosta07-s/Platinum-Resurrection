@@ -41,7 +41,9 @@ int main(void)
     CHECK(save_compat_init(SAVE_STORE_SLOT_1) == SAVE_COMPAT_OK);
     CHECK(save_compat_active_slot() == 1);
     CHECK(save_compat_card_backup_type() == 1);
-    CHECK(save_compat_card_load(flash_offset, output_address, sizeof first) == 0);
+    CHECK(save_compat_card_load(flash_offset, output_address, sizeof first) == 1);
+    for (size_t i = 0; i < sizeof first; i++)
+        CHECK(test_ram[0x2000u + i] == 0xFFu);
 
     memcpy(test_ram + 0x1000u, first, sizeof first);
     CHECK(save_compat_card_save(flash_offset, input_address, sizeof first) == 1);
