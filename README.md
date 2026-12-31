@@ -3,7 +3,7 @@
 Port nativo para PC de Pokémon Platinum por **recompilação estática**: o código
 ARM do cartucho é traduzido para C e compilado para o computador.
 
-> **Ainda incompleto: sem som.** O armazenamento nativo já está conectado às rotinas de save de alto nível de Pokémon Platinum. A interface visual de seleção de slot e a política de autosave ainda estão pendentes. O jogo abre em uma janela e o mapa
+> **Ainda incompleto: sem som.** O armazenamento nativo está ligado às rotinas de save. O menu de pausa já tem uma camada visual nativa sincronizada à lista e ao cursor originais; diálogos e submenus ainda serão migrados por etapas. O jogo abre em uma janela e o mapa
 > aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com
 > os personagens. Feche o jogo e o progresso se perde. Batalhas ainda não foram
 > testadas.
@@ -25,6 +25,7 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
 | Som | falta |
 | Armazenamento nativo | 4 slots manuais + autosave independente; leitura/gravação ligada às rotinas de save do jogo |\n| Menu nativo de saves | seletor de slot no início, estados de cada slot e status do autosave separado |
+| Menu de pausa nativo | substituição visual da janela original, mantendo opções desbloqueadas e callbacks do jogo |
 
 
 ### Modo widescreen, câmera e qualidade gráfica
@@ -37,7 +38,7 @@ O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena h
 - **F8:** alterna entre filtragem de pixels nítida (nearest) e suave (linear).
 - **Controle:** suporte SDL GameController para direcional, analógico esquerdo, botões, Start/Back e ombros.
 
-O modo de duas telas e a resolução 3D nativa continuam sendo as opções de compatibilidade e desempenho. O enquadramento ampliado ainda precisa de validação em mapas com limites próximos: o carregamento de blocos além da área normal do jogo não foi expandido nesta etapa. As receitas de menus específicas de Platinum e o redesenho da interface permanecem trabalho separado.
+O modo de duas telas e a resolução 3D nativa continuam sendo as opções de compatibilidade e desempenho. O enquadramento ampliado ainda precisa de validação em mapas com limites próximos: o carregamento de blocos além da área normal do jogo não foi expandido nesta etapa. Os menus de jogo começam pelo menu de pausa: a camada nativa redesenha a lista e o cursor reais, mas mantém a lógica de desbloqueios, seleção e callbacks do código original. Outros diálogos e submenus serão migrados gradualmente.
 
 ### O que ainda é de mentira
 
@@ -129,7 +130,7 @@ do mapa real com a ROM.
 Variáveis de ambiente: `PLAT_HEADLESS=1` roda sem janela (o argumento numérico
 limita os desvios); `PLAT_SHOTS=pasta` e `PLAT_EVERY=n` gravam as telas em PNG;
 `PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro;
-`PLAT_LAYOUT=single` inicia no modo de uma tela; `PLAT_3D_SCALE=2` inicia com
+`PLAT_LAYOUT=single` inicia no modo de uma tela; o painel inferior cresce enquanto o menu de pausa está aberto; `PLAT_3D_SCALE=2` inicia com
 3D em 2x; `PLAT_CAMERA=wide|relaxed|close` escolhe o enquadramento inicial;
 `PLAT_FILTER=linear` inicia com filtragem suave; `PLAT_SAVE_DIR=pasta` substitui a pasta padrão dos saves; `PLAT_SAVE_SLOT=1..4` seleciona temporariamente o slot manual ativo (padrão: 1); `PLAT_TRACE=1` lista as
 funções executadas; `PLAT_FPS=1` mostra a velocidade.
@@ -154,6 +155,7 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `runtime/ui.c`, `runtime/ui.h` composição widescreen e painel flutuante
 - `runtime/save_store.c`, `runtime/save_store.h` armazenamento versionado, slots independentes, integridade CRC32 e recuperação por backup
 - `runtime/save_compat.c`, `runtime/save_compat.h` ponte para as rotinas de save do jogo, sem emular o chip Flash do DS
+- `runtime/native_menu.c`, `runtime/native_menu.h` substituição visual do menu de pausa baseada no estado real da lista do jogo
 - `runtime/camera.c`, `runtime/quality.c`, `runtime/profiler.c` câmera, escala 3D e medição de fases
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos
 - `tests/` comparação com Unicorn, teste sintético do 3D e testes do compositor/câmera

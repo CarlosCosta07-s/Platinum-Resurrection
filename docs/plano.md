@@ -73,6 +73,18 @@ A ponte de compatibilidade também está conectada às três rotinas globais do 
 
 O runtime agora abre um menu próprio antes da execução do jogo. Ele apresenta os quatro slots manuais com seus estados (vazio, dados salvos, backup recuperável, corrompido, incompatível ou erro de leitura), permite navegar por teclado, controle ou mouse e só então inicializa a memória de save do slot escolhido. O autosave aparece em uma área separada e somente informativa. O menu não muda de slot durante a sessão.
 
+## Menus nativos e tela única
+
+A primeira substituição visual está concentrada no menu de pausa do campo:
+
+- O hook observa a entrada em `StartMenu_Main` e lê a lista de opções, o estado e o cursor atuais da estrutura original.
+- A renderização nativa cobre a janela e os ícones originais na tela inferior, mantendo o fundo do jogo.
+- A lógica de desbloqueios, a navegação, os comandos A/B e os callbacks continuam no código original recompilado. A nova camada não cria uma lista fixa nem chama ações do jogo por conta própria.
+- A camada é renderizada tanto no layout DS quanto no modo de tela única. Neste último, o painel da tela inferior cresce temporariamente durante o menu para preservar a leitura; o mundo da tela superior permanece visível ao fundo.
+- A janela nativa usa contornos claros azulados e destaque dourado, mantendo uma linguagem de interface coerente com Pokémon Platinum.
+
+Esta é a primeira família de menus. Diálogos de confirmação, listas de NPCs, menus da bolsa, party e aplicações ainda usam a apresentação original e serão migrados por etapas, sem alterar seus contratos de seleção.
+
 ## Sobre o Eidos como base
 
 O Eidos é a referência arquitetural para apresentação unificada, mas seus endereços e receitas de Pokémon Black/White não podem ser reutilizados como se fossem os de Platinum. O port já incorpora o compositor 2D e o motor GX de software, incluindo APIs genéricas de escala interna e ajuste do clip matrix. As integrações específicas de Platinum devem continuar sendo fundamentadas na decompilação [pret/pokeplatinum](https://github.com/pret/pokeplatinum).

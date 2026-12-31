@@ -65,6 +65,12 @@ jobs:
             third_party/eidos/engine/g3d/texture.c \
             -Wl,--gc-sections -lm -o build/g3d-hw-smoke
           ./build/g3d-hw-smoke
+      - name: Compile and run native Platinum start menu replacement tests
+        run: |
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror \
+            -Iruntime runtime/native_menu.c tests/test_native_menu.c \
+            -o build/test-native-menu
+          ./build/test-native-menu
       - name: Compile and run native save-store tests
         run: |
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror \
