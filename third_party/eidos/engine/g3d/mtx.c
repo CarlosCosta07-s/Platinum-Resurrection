@@ -425,6 +425,19 @@ u32 g3d_mtx_view_scale_generation(void)
     return g_view_gen;
 }
 
+/*
+ * The port owns its PC camera policy. The geometry engine only exposes the
+ * point where its derived clip matrix is rebuilt; runtime/camera.c applies
+ * the project-specific projection adjustment there. Weak linkage keeps the
+ * generic GX matrix tests independent of the PC runtime.
+ */
+extern void plat_camera_adjust_clip(G3dMtx *clip) __attribute__((weak));
+
+void g3d_mtx_view_invalidate(void)
+{
+    g_view_gen++;
+}
+
 const G3dMtx *g3d_mtx_stack_clip(G3dMtxStack *st)
 {
     if (st->clip_dirty || st->view_gen != g_view_gen) {
@@ -437,6 +450,9 @@ const G3dMtx *g3d_mtx_stack_clip(G3dMtxStack *st)
                                         FX_MUL(st->clip.m[i * 4 + 3], g_view_sx);
                 st->clip.m[i * 4 + 1] = FX_MUL(st->clip.m[i * 4 + 1], g_view_ky);
             }
+        }
+        if (plat_camera_adjust_clip != NULL) {
+            plat_camera_adjust_clip(&st->clip);
         }
         st->view_gen = g_view_gen;
         st->clip_dirty = 0;
