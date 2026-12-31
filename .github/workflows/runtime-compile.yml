@@ -77,6 +77,15 @@ jobs:
             -Iruntime runtime/save_store.c runtime/save_compat.c \
             tests/test_save_compat.c -o build/test-save-compat
           ./build/test-save-compat
+      - name: Compile and run native save menu tests
+        env:
+          SDL_VIDEODRIVER: dummy
+        run: |
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror \
+            $(pkg-config --cflags sdl2) -Iruntime \
+            runtime/save_store.c runtime/save_menu.c tests/test_save_menu.c \
+            $(pkg-config --libs sdl2) -o build/test-save-menu
+          ./build/test-save-menu
       - name: Compile and run project-owned camera and quality tests
         run: |
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror \
