@@ -521,6 +521,84 @@ done:
     return result;
 }
 
+static void set_sort_vertex(G3dVertex *vertex, fx32 x, fx32 y)
+{
+    memset(vertex, 0, sizeof(*vertex));
+    vertex->x = x;
+    vertex->y = y;
+    vertex->w = FX32_ONE;
+}
+
+static int test_translucent_sorting(void)
+{
+    G3dVertex vertices[12];
+    u32 indices[12] = { 0u, 1u, 2u, 3u, 4u, 5u,
+                        6u, 7u, 8u, 9u, 10u, 11u };
+    const G3dPoly original[6] = {
+        { .count = 0u, .attr = 0x001F00C0u, .tag = 0xA0u },
+        { .first = 0u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA1u },
+        { .count = 0u, .attr = 0x001F00C0u, .tag = 0xA2u },
+        { .first = 3u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA3u },
+        { .first = 6u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA4u },
+        { .first = 9u, .count = 3u, .attr = 0x001000C0u, .tag = 0xA5u }
+    };
+    const u32 automatic_order[6] = {
+        0xA0u, 0xA2u, 0xA3u, 0xA4u, 0xA5u, 0xA1u
+    };
+    const u32 manual_order[6] = {
+        0xA0u, 0xA2u, 0xA1u, 0xA3u, 0xA4u, 0xA5u
+    };
+    G3dPoly polygons[6];
+    G3dGeom geom = {
+        .verts = vertices, .n_verts = 12u, .cap_verts = 12u,
+        .idx = indices, .n_idx = 12u, .cap_idx = 12u,
+        .polys = polygons, .n_polys = 6u, .cap_polys = 6u
+    };
+
+    /* A: topmost y=0.5, then x=-0.5. */
+    set_sort_vertex(&vertices[0], -FX32_ONE / 2, FX32_ONE / 2);
+    set_sort_vertex(&vertices[1], FX32_ONE / 2, FX32_ONE / 2);
+    set_sort_vertex(&vertices[2], 0, -FX32_ONE / 2);
+
+    /* B: smaller screen y (0.75 in clip space), therefore first. */
+    set_sort_vertex(&vertices[3], 0, FX32_ONE * 3 / 4);
+    set_sort_vertex(&vertices[4], -FX32_ONE / 4, FX32_ONE / 4);
+    set_sort_vertex(&vertices[5], FX32_ONE / 4, FX32_ONE / 4);
+
+    /* C and D tie on y and x; their original order must remain stable. */
+    set_sort_vertex(&vertices[6], -FX32_ONE * 3 / 4, FX32_ONE / 2);
+    set_sort_vertex(&vertices[7], -FX32_ONE / 4, FX32_ONE / 2);
+    set_sort_vertex(&vertices[8], -FX32_ONE / 2, -FX32_ONE / 2);
+    set_sort_vertex(&vertices[9], -FX32_ONE * 3 / 4, FX32_ONE / 2);
+    set_sort_vertex(&vertices[10], -FX32_ONE / 4, FX32_ONE / 2);
+    set_sort_vertex(&vertices[11], -FX32_ONE / 2, -FX32_ONE / 2);
+
+    memcpy(polygons, original, sizeof(original));
+    g3d_geom_sort(&geom, 0);
+    for (u32 i = 0; i < 6u; i++) {
+        if (polygons[i].tag != automatic_order[i]) {
+            fprintf(stderr,
+                    "automatic translucent sort: index %u expected tag %#x, got %#x\n",
+                    i, automatic_order[i], polygons[i].tag);
+            return 1;
+        }
+    }
+
+    memcpy(polygons, original, sizeof(original));
+    g3d_geom_sort(&geom, 1);
+    for (u32 i = 0; i < 6u; i++) {
+        if (polygons[i].tag != manual_order[i]) {
+            fprintf(stderr,
+                    "manual translucent sort: index %u expected tag %#x, got %#x\n",
+                    i, manual_order[i], polygons[i].tag);
+            return 1;
+        }
+    }
+
+    puts("G3D translucent polygon sorting test: PASS");
+    return 0;
+}
+
 static int test_far_plane_clipping(void)
 {
     G3dTarget target;
@@ -602,7 +680,7 @@ int main(void)
     const u8 clear_rgb[3] = {32u, 65u, 98u};
 
     if (test_far_plane_clipping() != 0 || test_depth_ordering() != 0 ||
-        test_alpha_blending() != 0) {
+        test_alpha_blending() != 0 || test_translucent_sorting() != 0) {
         return 1;
     }
     memcpy(scene, commands, sizeof(commands));
