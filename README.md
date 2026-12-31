@@ -96,8 +96,11 @@ python3 tools/check_3d_assets.py sua_rom.nds
 
 `check_3d_assets.py` lê a ROM sem extrair nem copiar seu conteúdo: valida a
 estrutura dos arquivos NitroFS/NARC e dos contêineres 3D BMD0/BTX0. O GitHub
-Actions também liga e executa um teste sintético do caminho GX até o framebuffer,
-com geometria e textura PAL16, sem depender da ROM.
+Actions também compila e executa um teste sintético ligado à memória e à VRAM
+reais do runtime. Ele verifica geometria e textura PAL16 pelas três rotas:
+stores recompilados (`mem_w32`), stores por ponteiro DS e DMA para a FIFO GX.
+O teste confirma o framebuffer e a saída colorida, mas não substitui a validação
+visual do mapa real com a ROM.
 
 Variáveis de ambiente: `PLAT_HEADLESS=1` roda sem janela (o argumento numérico
 limita os desvios); `PLAT_SHOTS=pasta` e `PLAT_EVERY=n` gravam as telas em PNG;
