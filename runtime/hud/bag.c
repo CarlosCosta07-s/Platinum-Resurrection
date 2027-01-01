@@ -33,7 +33,7 @@ void recipe_bag(const PlatView *v, const uint8_t *top, unsigned scale)
 
     backdrop();
     heading(50, 16, "Bag", 1180);
-    text(&FONT_BODY, 170, 30, POCKET_NAMES[pocket], GOLD, 0);
+    text(&FONT_BODY, 196, 30, POCKET_NAMES[pocket], GOLD, 0);
 
     for (unsigned i = 0; i < v->pocket_count; i++) {
         unsigned type = v->pockets[i] & 7u;

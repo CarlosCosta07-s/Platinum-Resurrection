@@ -66,6 +66,8 @@ char plat_decode_char(uint16_t code);
 
 /* sItemArchiveIDs: {dados, ícone, paleta, gen3} por item. */
 void plat_native_menu_set_item_table(uint32_t table);
+/* Membros de item_icon.narc para um item; 0 se ainda não der para ler. */
+int plat_native_menu_item_art(unsigned item, unsigned *icon, unsigned *palette);
 
 /* Campo (mundo livre, sem outra aplicação aberta por cima). */
 void plat_native_menu_set_field_entry(uint32_t field_process_entry);

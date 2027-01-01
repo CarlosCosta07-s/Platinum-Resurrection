@@ -31,7 +31,7 @@ static void window_text(const PlatDialog *d, int x0, int y0, int zoom)
             Rgb c;
 
             if (i == 0u || i == 15u) continue;
-            c = i == 1u ? CREAM : (i & 1u) ? GOLD : SLATE;
+            c = i == 1u ? INK : (i & 1u) ? CRIMSON : (Rgb){196, 188, 170};
             rect(x0 + (int)x * zoom, y0 + (int)y * zoom, zoom, zoom, c, 255);
         }
     }
@@ -45,9 +45,9 @@ void recipe_dialog(const PlatDialog *d, const uint8_t *top, unsigned scale)
     if (!top || !still_on_screen(d, top, scale)) return;
     /* cobre toda a área da caixa original, que chega esticada */
     rect(0, panel_y, W, H - panel_y, INK, 255);
-    panel(20, panel_y + 8, W - 40, H - panel_y - 22, 255);
-    plate(44, panel_y + 34, 8, H - panel_y - 74, 3, GOLD, CRIMSON, 255);
-    diamond(W - 70, H - 46, 9, PLATINUM, 190);
+    round_rect(20, panel_y + 8, W - 40, H - panel_y - 20, 26, (Rgb){70, 132, 150}, 255);
+    round_rect(27, panel_y + 15, W - 54, H - panel_y - 34, 20, CREAM, 255);
+    diamond(W - 70, H - 46, 9, CRIMSON, 220);
     x0 = (W - (int)d->width * zoom) / 2;
     y0 = panel_y + (H - panel_y - (int)d->height * zoom) / 2;
     window_text(d, x0, y0, zoom);
@@ -62,10 +62,9 @@ void recipe_save_info(const PlatDialog *d, const uint8_t *top, unsigned scale)
     int x0, y0;
 
     if (!top || !still_on_screen(d, top, scale)) return;
-    plate(0, 0, w, h, 0, CHARCOAL, INK, 255);
-    rect(w - 2, 0, 2, h, PLATINUM, 255);
-    rect(0, h - 2, w, 2, PLATINUM, 255);
-    rect(w - 8, 0, 2, h - 6, GOLD, 220);
+    rect(0, 0, w, h, CREAM, 255);
+    rect(w - 8, 0, 8, h, (Rgb){70, 132, 150}, 255);
+    rect(0, h - 8, w, 8, (Rgb){70, 132, 150}, 255);
     x0 = (w - (int)d->width * zoom) / 2;
     y0 = (h - (int)d->height * zoom) / 2;
     rect(x0, y0 + 16 * zoom - 4, (int)d->width * zoom, 3, GOLD, 255);

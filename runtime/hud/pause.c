@@ -58,6 +58,7 @@ void recipe_pause(const PlatView *v)
         rect(edge, y, 3, 1, PLATINUM, 255);
         rect(edge + 7, y, 2, 1, GOLD, 200);
     }
+    ball_mark(1135, 500, 234, 30);
     heading(x + 66, 24, "Menu", 420);
     for (unsigned i = 0; i < v->count; i++) {
         int y = 118 + (int)i * 70;

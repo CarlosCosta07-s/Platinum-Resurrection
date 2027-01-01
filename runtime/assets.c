@@ -272,6 +272,29 @@ const PlatIcon *plat_assets_item_icon(unsigned icon_member, unsigned palette_mem
     return &cache[slot].icon;
 }
 
+#define POKE_ICON_NARC "poketool/icongra/pl_poke_icon.narc"
+
+const PlatIcon *plat_assets_pokemon_icon(unsigned species, unsigned palette)
+{
+    static struct { unsigned species; PlatIcon icon; } cache[16];
+    static unsigned used;
+    unsigned slot;
+    Blob chr, pal;
+
+    for (slot = 0; slot < used; slot++)
+        if (cache[slot].species == species) return &cache[slot].icon;
+    if (used >= 16u || palette > 15u) return NULL;
+    chr = narc_member(POKE_ICON_NARC, 7u + species);   /* 0-6: paleta e OAM */
+    pal = narc_member(POKE_ICON_NARC, 0);
+    if (!chr.data || !pal.data) { free(chr.data); free(pal.data); return NULL; }
+    memset(&cache[used].icon, 0, sizeof cache[used].icon);
+    cache[used].species = species;
+    draw_tiles(&cache[used].icon, &chr, 0, &pal, palette, 0, 0, 32, 32);
+    free(chr.data);
+    free(pal.data);
+    return &cache[used++].icon;
+}
+
 const PlatIcon *plat_assets_menu_icon(unsigned option, int colored)
 {
     static PlatIcon both[2][10];

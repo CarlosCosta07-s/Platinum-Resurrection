@@ -454,6 +454,15 @@ void plat_native_menu_set_item_table(uint32_t table)
     item_table = table;
 }
 
+int plat_native_menu_item_art(unsigned item, unsigned *icon, unsigned *palette)
+{
+    if (!item_table || item >= 468u || !ram_range(item_table + item * 8u, 8u))
+        return 0;
+    *icon = mem_r16(item_table + item * 8u + 2u);
+    *palette = mem_r16(item_table + item * 8u + 4u);
+    return *icon != 0u;
+}
+
 void plat_native_menu_set_field_entry(uint32_t field_process_entry)
 {
     field_entry = field_process_entry;

@@ -294,7 +294,9 @@ int main(int argc, char **argv)
                           sym_addr("Menu_ProcessInput"),
                           sym_addr("Menu_ProcessInputWithSound"),
                           sym_addr("ListMenu_ProcessInput"));
-    plat_native_menu_set_item_table(sym_addr("sItemArchiveIDs"));
+    /* Tabelas de dados não estão em rt_syms (só código): endereços do xMAP
+     * para a ROM suportada (EUA rev 1). */
+    plat_native_menu_set_item_table(0x020F0CC4u);     /* sItemArchiveIDs */
     plat_native_menu_set_field_entry(sym_addr("HandleInputsEventsAndProcesses"));
     plat_field_control_init(sym_addr("HandleInputsEventsAndProcesses"));
     plat_field_events_init(sym_addr("HandleInputsEventsAndProcesses"),

@@ -60,39 +60,56 @@ static Rgb mix(Rgb a, Rgb b, int t, int n)
                  (uint8_t)(a.b + (b.b - a.b) * t / n)};
 }
 
+static unsigned noise(unsigned n)
+{
+    n = n * 2654435761u;
+    return n >> 27;                                   /* 0..31 */
+}
+
+/* Placa de cantos suaves com degradê vertical. */
 void plate(int x, int y, int w, int h, int cut, Rgb top, Rgb bottom, unsigned a)
 {
+    int r = cut * 2 / 3;
+
+    if (r > h / 2) r = h / 2;
     for (int yy = 0; yy < h; yy++) {
         Rgb c = mix(top, bottom, yy, h - 1);
-        for (int xx = 0; xx < w; xx++) {
-            int tl = xx + yy - cut, br = (w - 1 - xx) + (h - 1 - yy) - cut;
-            int d = tl < br ? tl : br;
-            if (d >= 0) pixel(x + xx, y + yy, c, d == 0 ? a / 2u : a);
-        }
+        int dy = yy < r ? r - yy : yy >= h - r ? yy - (h - r - 1) : 0;
+        int in = 0;
+
+        while (in < r && (r - in) * (r - in) + dy * dy > r * r + r) in++;
+        rect(x + in, y + yy, w - 2 * in, 1, c, a);
     }
 }
 
+/* Painel escuro translúcido com filete creme, como nos menus de Arceus. */
 void panel(int x, int y, int w, int h, unsigned a)
 {
-    int cut = h > 90 ? 22 : h / 4;
+    int r = h > 90 ? 18 : 12;
 
-    plate(x + 6, y + 8, w, h, cut, INK, INK, a * 2u / 5u);
-    plate(x, y, w, h, cut, PLATINUM, SLATE, a);
-    plate(x + 2, y + 2, w - 4, h - 4, cut - 1, CHARCOAL, INK, a);
-    rect(x + cut + 6, y + 6, w / 3, 2, GOLD, a * 3u / 4u);
+    round_rect(x + 4, y + 6, w, h, r, INK, a / 3u);
+    round_rect(x, y, w, h, r, (Rgb){30, 34, 54}, a * 15u / 16u);
+    rect(x + r, y + 5, w - 2 * r, 1, CREAM, 120);
+    rect(x + r, y + h - 6, w - 2 * r, 1, CREAM, 60);
 }
 
+/* Seleção em pincelada creme: bordas irregulares e cerdas secas nas pontas. */
 void brush(int x, int y, int w, int h)
 {
-    int cut = h / 3;
-
-    plate(x, y, w, h, cut, WHITE, PLATINUM, 255);
-    plate(x + 10, y + 8, 6, h - 16, 2, GOLD, GOLD, 255);
     for (int yy = 0; yy < h; yy++) {
-        int edge = x + w - 34 + (h - yy) * 14 / h;
-        int right = x + w - ((h - 1 - yy) < cut ? cut - (h - 1 - yy) : 0);
-        rect(edge, y + yy, 7, 1, GOLD, 255);
-        if (right > edge + 12) rect(edge + 12, y + yy, right - edge - 12, 1, CRIMSON, 255);
+        unsigned seed = (unsigned)(yy / 2 + h * 7);
+        int edge = yy < h - 1 - yy ? yy : h - 1 - yy;     /* distância da borda */
+        int left = (int)noise(seed) / 4 + (edge < 6 ? (6 - edge) * 2 : 0);
+        int right = w - (int)noise(seed + 101u) / 2 - (edge < 6 ? (6 - edge) * 3 : 0);
+        unsigned a = edge == 0 ? 150u : 255u;
+
+        rect(x + left, y + yy, right - left, 1, CREAM, a);
+        if (noise(seed + 57u) > 12u) {                 /* fios soltos */
+            int tail = 8 + (int)noise(seed + 13u);
+            rect(x + right + 3, y + yy, tail, 1, CREAM, 170);
+        }
+        if (noise(seed + 211u) > 22u)
+            rect(x + left - 9, y + yy, 6, 1, CREAM, 150);
     }
 }
 
@@ -104,42 +121,94 @@ void diamond(int cx, int cy, int r, Rgb c, unsigned a)
     }
 }
 
-/* Triângulo fino e inclinado, usado como estilhaço no fundo. */
-static void shard(int x, int y, int w, int h, int lean, Rgb c, unsigned a)
+const unsigned kit_mascot_species[KIT_MASCOTS] = {
+    387, 390, 393, 403, 25, 448, 483, 487, 484
+};
+static uint8_t mascot_palette[KIT_MASCOTS];
+static unsigned ball_member, ball_colors;
+
+void kit_backdrop_art(const uint8_t palettes[KIT_MASCOTS],
+                      unsigned ball_icon, unsigned ball_palette)
 {
-    for (int yy = 0; yy < h; yy++) {
-        int span = w * (h - yy) / h;
-        rect(x + lean * yy / h, y + yy, span, 1, c, a);
+    memcpy(mascot_palette, palettes, KIT_MASCOTS);
+    ball_member = ball_icon;
+    ball_colors = ball_palette;
+}
+
+static const PlatIcon *ball_art(void)
+{
+    return ball_member ? plat_assets_item_icon(ball_member, ball_colors) : NULL;
+}
+
+/* Ícone original da Poké Ball como marca d'água: pixels nítidos, como na
+ * arte, em tom único. Contorno e faixa ficam vazados para ela ser lida. */
+void ball_mark(int cx, int cy, int size, unsigned alpha)
+{
+    const PlatIcon *art = ball_art();
+    int x0 = 32, y0 = 32, x1 = -1, y1 = -1, k;
+
+    if (!art) return;
+    for (int y = 0; y < 32; y++)
+        for (int x = 0; x < 32; x++)
+            if (art->rgba[(y * 32 + x) * 4 + 3]) {
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+            }
+    if (x1 < x0) return;
+    k = size / (x1 - x0 + 1);
+    if (k < 1) k = 1;
+    for (int y = y0; y <= y1; y++) {
+        for (int x = x0; x <= x1; x++) {
+            const uint8_t *p = art->rgba + (y * 32 + x) * 4;
+
+            if (!p[3] || (p[0] * 3 + p[1] * 6 + p[2]) / 10 < 100) continue;
+            /* metade colorida em meio tom, metade branca cheia */
+            rect(cx + (2 * (x - x0) - (x1 - x0 + 1)) * k / 2,
+                 cy + (2 * (y - y0) - (y1 - y0 + 1)) * k / 2, k, k, CREAM,
+                 p[0] - p[2] > 80 ? alpha * 3 / 5 : alpha);
+        }
+    }
+}
+
+void mascots(int x, int y, int step, unsigned alpha)
+{
+    for (int i = 0; i < KIT_MASCOTS; i++) {
+        const PlatIcon *art = plat_assets_pokemon_icon(kit_mascot_species[i],
+                                                       mascot_palette[i]);
+        if (!art) continue;
+        for (int yy = 0; yy < 64; yy++)
+            for (int xx = 0; xx < 64; xx++) {
+                const uint8_t *p = art->rgba + (yy / 2 * 32 + xx / 2) * 4;
+                if (p[3])
+                    pixel(x + i * step + xx, y + yy, (Rgb){p[0], p[1], p[2]}, alpha);
+            }
     }
 }
 
 void backdrop(void)
 {
     for (int y = 0; y < H; y++)
-        rect(0, y, W, 1, mix((Rgb){34, 30, 56}, INK, y, H - 1), 255);
-    shard(860, 0, 150, 620, -320, VIOLET, 70);
-    shard(1090, 0, 90, 720, -260, VIOLET, 55);
-    shard(1190, 120, 130, 600, -180, CRIMSON, 34);
-    shard(40, 380, 70, 340, 210, VIOLET, 40);
-    for (int y = 0; y < H; y++) {
-        pixel(1160 - y / 2, y, GOLD, 60);
-        pixel(1172 - y / 2, y, PLATINUM, 34);
-    }
+        rect(0, y, W, 1, mix((Rgb){46, 66, 104}, (Rgb){18, 20, 34}, y, H - 1), 255);
+    ball_mark(1100, 585, 144, 34);
 }
 
 void heading(int x, int y, const char *title, int rule_w)
 {
-    diamond(x + 10, y + FONT_TITLE.line / 2, 11, GOLD, 255);
-    text(&FONT_TITLE, x + 34, y, title, WHITE, 0);
-    rect(x, y + FONT_TITLE.line + 8, rule_w, 2, PLATINUM, 190);
-    rect(x, y + FONT_TITLE.line + 8, 96, 4, GOLD, 255);
+    const PlatIcon *ball = ball_art();
+
+    if (ball) icon(ball, x + 14, y + FONT_TITLE.line / 2, 2);
+    else diamond(x + 10, y + FONT_TITLE.line / 2, 11, GOLD, 255);
+    text(&FONT_TITLE, x + 46, y, title, CREAM, 0);
+    rect(x, y + FONT_TITLE.line + 8, rule_w, 1, CREAM, 150);
+    rect(x, y + FONT_TITLE.line + 7, 96, 3, GOLD, 255);
 }
 
 void footer(void)
 {
-    rect(0, H - 60, W, 60, INK, 235);
-    rect(0, H - 60, W, 2, PLATINUM, 140);
-    rect(0, H - 60, 180, 2, GOLD, 255);
+    rect(0, H - 60, W, 60, INK, 220);
+    rect(0, H - 60, W, 1, CREAM, 110);
 }
 
 static const FontGlyph *find_glyph(const FontFace *f, uint32_t code)

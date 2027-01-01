@@ -15,7 +15,21 @@
 #include "ui.h"
 #include "native_menu.h"
 #include "hud.h"
-void kit_target(uint8_t *canvas);
+#include "hud/kit.h"
+
+/* Paletas dos Pokémon do fundo (tabela do jogo) e ícone da Poké Ball. */
+static const uint32_t icon_palette_table = 0x020F0780u; /* sPokemonIconPaletteIndex */
+
+static void update_backdrop_art(void)
+{
+    uint8_t palettes[KIT_MASCOTS] = {0};
+    unsigned ball = 0, ball_palette = 0;
+
+    for (int i = 0; i < KIT_MASCOTS; i++)
+            palettes[i] = mem_r8(icon_palette_table + kit_mascot_species[i]);
+    plat_native_menu_item_art(4u, &ball, &ball_palette);   /* Poké Ball */
+    kit_backdrop_art(palettes, ball, ball_palette);
+}
 #include "camera.h"
 #include "title_scene.h"
 #include "dialog.h"
@@ -180,6 +194,7 @@ void video_frame(unsigned long frame)
 
         phase_start = eidos_prof_begin();
         composed = plat_ui_compose(top, bottom, scale, &layout);
+        update_backdrop_art();
         if (field && (view.kind == PLAT_VIEW_NONE || view.kind == PLAT_VIEW_CHOICE)) {
             static PlatDialog dialog;
             kit_target(composed);

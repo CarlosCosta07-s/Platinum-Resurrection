@@ -105,6 +105,7 @@ void recipe_options(const PlatOptionsView *v)
     centered(&FONT_BODY, PLAT_OPT_CLOSE_X + PLAT_OPT_CLOSE_W / 2,
              PLAT_OPT_CLOSE_Y + PLAT_OPT_CLOSE_H / 2, "Done", WHITE);
     tabs_bar(v);
+    if (v->tabs[v->tab] != PLAT_TAB_CONTROLS) mascots(70, 580, 88, 235);
 
     if (v->tabs[v->tab] == PLAT_TAB_CONTROLS) {
         controls(v);

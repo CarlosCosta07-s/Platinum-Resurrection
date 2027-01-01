@@ -19,6 +19,9 @@ uint8_t *plat_assets_load_file(const char *path, size_t *out_size);
 /* icon_member/palette_member: índices em itemtool/itemdata/item_icon.narc. */
 const PlatIcon *plat_assets_item_icon(unsigned icon_member, unsigned palette_member);
 
+/* Ícone de Pokémon (poketool/icongra); palette vem da tabela do jogo. */
+const PlatIcon *plat_assets_pokemon_icon(unsigned species, unsigned palette);
+
 /* Ícone do menu de pausa; option é o id original (0 = Pokédex ... 8). */
 const PlatIcon *plat_assets_menu_icon(unsigned option, int colored);
 

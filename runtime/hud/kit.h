@@ -19,10 +19,19 @@ typedef struct { uint8_t r, g, b; } Rgb;
  * seleção, ouro e carmim do Giratina nos destaques.
  */
 static const Rgb __attribute__((unused)) INK = {17, 17, 26}, CHARCOAL = {28, 29, 42},
-                 SLATE = {66, 70, 92}, CREAM = {232, 234, 242},
+                 SLATE = {66, 70, 92}, CREAM = {245, 238, 219},
                  WHITE = {246, 247, 250}, MUTED = {164, 168, 190},
                  GOLD = {236, 194, 78}, CRIMSON = {186, 40, 58},
                  PLATINUM = {186, 192, 210}, VIOLET = {72, 58, 112};
+
+/* Arte da ROM usada no fundo e nos títulos: Poké Ball e ícones de Pokémon. */
+#define KIT_MASCOTS 9
+extern const unsigned kit_mascot_species[KIT_MASCOTS];
+void kit_backdrop_art(const uint8_t palettes[KIT_MASCOTS],
+                      unsigned ball_icon, unsigned ball_palette);
+/* Silhueta suave da Poké Ball, com size pixels de diâmetro aproximado. */
+void ball_mark(int cx, int cy, int size, unsigned alpha);
+void mascots(int x, int y, int step, unsigned alpha);
 
 void kit_target(uint8_t *canvas);
 void rect(int x, int y, int w, int h, Rgb c, unsigned a);
