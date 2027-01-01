@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "host.h"
+#include "sound.h"
 #include "hw3d.h"
 #include "camera.h"
 #include "quality.h"
@@ -289,6 +290,8 @@ int main(int argc, char **argv)
     plat_camera_init();            /* presets de enquadramento */
     load_settings();
     plat_camera_apply(plat_ui_single_enabled());
+    plat_sound_init(headless);
+    atexit(plat_sound_shutdown);
     hle_init();
     plat_native_menu_init(sym_addr("StartMenu_Main"),
                           sym_addr("Menu_ProcessInput"),

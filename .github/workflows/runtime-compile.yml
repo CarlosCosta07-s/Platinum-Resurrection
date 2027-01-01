@@ -31,10 +31,13 @@ jobs:
               -Ithird_party/eidos/engine/g2d \
               -Ithird_party/eidos/engine/g3d \
               -Ithird_party/eidos/engine/frame \
+              -Ithird_party/eidos/engine/audio \
+              -Ithird_party/eidos/sdk/arm7 \
               $(pkg-config --cflags sdl2) \
               -c "$src" -o "$obj"
           }
-          for src in runtime/*.c runtime/hud/*.c third_party/eidos/engine/g2d/*.c; do
+          for src in runtime/*.c runtime/hud/*.c third_party/eidos/engine/g2d/*.c \
+                     third_party/eidos/engine/audio/*.c third_party/eidos/sdk/arm7/*.c; do
             compile_one "$src"
           done
           for src in \

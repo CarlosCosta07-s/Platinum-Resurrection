@@ -75,7 +75,7 @@ def main():
     (ROOT / out / "rt").mkdir()
 
     cflags, libs = sdl_flags(args)
-    inc = ["-Iruntime", f"-I{EIDOS / 'sdk'}", f"-I{EIDOS / 'engine' / 'g2d'}", f"-I{EIDOS / 'engine' / 'g3d'}", f"-I{EIDOS / 'engine' / 'frame'}"]
+    inc = ["-Iruntime", f"-I{EIDOS / 'sdk'}", f"-I{EIDOS / 'engine' / 'g2d'}", f"-I{EIDOS / 'engine' / 'g3d'}", f"-I{EIDOS / 'engine' / 'frame'}", f"-I{EIDOS / 'engine' / 'audio'}", f"-I{EIDOS / 'sdk' / 'arm7'}"]
     jobs, game, rt = [], [], []
     for name in (ROOT / "generated" / "files.txt").read_text().split():
         obj = out / "game" / (name[:-2] + ".o")
@@ -83,7 +83,8 @@ def main():
         jobs.append([cc, "-std=gnu11", "-O1", "-Iruntime", "-c", f"generated/{name}", "-o", obj])
     g3d = EIDOS / "engine" / "g3d"
     g3d_sources = [g3d / name for name in ("gx.c", "hw3d.c", "light.c", "mtx.c", "raster.c", "texture.c")]
-    sources = sorted((ROOT / "runtime").glob("*.c")) + sorted((ROOT / "runtime" / "hud").glob("*.c")) + sorted((EIDOS / "engine" / "g2d").glob("*.c")) + g3d_sources
+    sound_sources = [EIDOS / "sdk" / "arm7" / "snd_seq.c", EIDOS / "sdk" / "arm7" / "snd_hw.c", EIDOS / "engine" / "audio" / "swav.c"]
+    sources = sorted((ROOT / "runtime").glob("*.c")) + sorted((ROOT / "runtime" / "hud").glob("*.c")) + sorted((EIDOS / "engine" / "g2d").glob("*.c")) + g3d_sources + sound_sources
     for src in sources:
         obj = out / "rt" / (src.parent.name + "_" + src.stem + ".o")
         rt.append(obj)
@@ -97,7 +98,7 @@ def main():
     lib = out / "libgame.a"
     run(ar, "rcs", lib, *game)
     exe = out / ("platinum.exe" if windows else "platinum")
-    run(cc, *rt, "-Wl,--gc-sections", "-Wl,--whole-archive", lib, "-Wl,--no-whole-archive", *libs, "-o", exe)
+    run(cc, *rt, "-Wl,--gc-sections", "-Wl,--whole-archive", lib, "-Wl,--no-whole-archive", *libs, "-lm", "-o", exe)
     print(f"pronto: {exe}")
 
 

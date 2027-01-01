@@ -6,6 +6,7 @@
 #include <string.h>
 #include <time.h>
 #include "host.h"
+#include "sound.h"
 #include "save_compat.h"
 #include "options.h"
 #include "card.h"
@@ -352,6 +353,7 @@ static void os_halt(Cpu *s)
     hle_frames++;
     if (!(mem_r32(0x04000208u) & 1) || !(mem_r32(0x04000210u) & 1) || !handler) {
         video_frame(hle_frames);                    /* a janela não pode travar */
+        plat_sound_frame();
         keys_update(hle_frames);
         ret(s, 0);                                  /* VBlank desligado */
         return;
@@ -362,6 +364,7 @@ static void os_halt(Cpu *s)
 static void irq_return(Cpu *s)
 {
     video_frame(hle_frames);
+    plat_sound_frame();
     keys_update(hle_frames);
     set_mode(s, interrupted.ctrl);
     memcpy(s->r, interrupted.r, sizeof s->r);
@@ -408,13 +411,15 @@ static void send_gx_command(Cpu *s)
 
 /*
  * Som: o jogo manda listas de comandos ao ARM7 (canal 7 da FIFO) e espera o
- * contador de listas concluídas avançar. Sem áudio, cada lista conta na hora.
+ * contador de listas concluídas avançar. O driver em sound.c executa a lista
+ * na hora.
  */
 static uint32_t sound_lists_done;
 
 static void pxi_send(Cpu *s)
 {
-    if (s->r[0] == 7 && s->r[1] >= 0x02000000u) sound_lists_done++;
+    if (s->r[0] == 7 && s->r[1] >= 0x02000000u)
+        plat_sound_list(s->r[1], ++sound_lists_done);
     ret(s, 0);
 }
 

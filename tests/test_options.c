@@ -128,7 +128,7 @@ int main(void)
     press(0x100u);                                /* Video -> Comfort */
     plat_options_view(&v);
     assert(v.open && v.tabs[v.tab] == PLAT_TAB_COMFORT);
-    assert(v.row_count == 7u);
+    assert(v.row_count == 8u);
     assert(!strcmp(v.values[3], "Off"));
     assert(!strcmp(v.values[4], "Original"));
     assert(!strcmp(v.values[5], "Original"));

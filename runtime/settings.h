@@ -16,6 +16,7 @@ typedef enum {
     PLAT_SET_STICK_DEADZONE,  /* limites progressivos para o analógico esquerdo */
     PLAT_SET_CURSOR_DEADZONE, /* limites progressivos para o analógico direito */
     PLAT_SET_CURSOR_SPEED,    /* velocidade do cursor de toque */
+    PLAT_SET_VOLUME,          /* 0..10, em passos de 10% */
     PLAT_SET_COUNT
 } PlatSetting;
 

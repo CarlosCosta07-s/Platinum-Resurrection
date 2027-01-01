@@ -1,4 +1,5 @@
 /* Mapa de memória do ARM9 e os poucos registradores já imitados. */
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include "dsmem.h"
@@ -28,6 +29,16 @@ static void io_access_notify(uint32_t addr, int sync)
 }
 
 uint32_t mem_dtcm_base(void) { return dtcm_base; }
+
+/* Acesso direto à RAM principal, para o driver de som ler amostras. */
+uint8_t *mem_main(uint32_t a, size_t *avail)
+{
+    size_t off = a & (sizeof main_ram - 1);
+
+    if (a >> 24 != 0x02) return NULL;
+    *avail = sizeof main_ram - off;
+    return main_ram + off;
+}
 
 static void unmapped(uint32_t a)
 {

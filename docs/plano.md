@@ -8,18 +8,11 @@
 - Modo widescreen experimental com câmera 16:9, painel de toque e resolução interna 3D opcional em 2x.
 - Seletor persistente de layout gráfico na aba Video: tela única widescreen ou duas telas clássicas; o atalho F10 usa e salva a mesma preferência.
 - Profiling próprio, opcional por variável de ambiente, para medir fases de jogo, GX, geometria, rasterização, 2D, interface e apresentação.
-- A infraestrutura de áudio valida SDAT/SWAR/SWAV, decodifica PCM8, PCM16 e IMA-ADPCM e interpreta o cabeçalho, tracks e eventos SSEQ. Execução SSEQ em tempo real, driver PXI, mixer e saída SDL2 ainda pendentes. O ARM7 não é executado; o armazenamento de save ainda exige validação funcional com ROM local.
+- Áudio nativo tocando: os comandos de som do jogo são executados por `runtime/sound.c` com o sequenciador e os canais do eidos (ver `docs/audio.md`). O ARM7 não é executado; o armazenamento de save ainda exige validação funcional com ROM local.
 
-## Áudio nativo (em andamento)
+## Áudio nativo
 
-A arquitetura usa como referência a separação de responsabilidades do Eidos, com implementação própria adaptada ao fluxo de Pokémon Platinum:
-
-- **Recursos:** runtime/audio_sdat.c valida o SDAT e expõe as tabelas SYMB/INFO/FAT, registros SEQ/BANK/WAVARC/PLAYER e arquivos internos sem copiá-los para o repositório.
-- **Amostras:** runtime/audio_wave.c lê SWAR/SWAV e decodifica PCM8, PCM16 e IMA-ADPCM, preservando a posição de loop.
-- **ROM:** runtime/audio_assets.c abre data/sound/pl_sound_data.sdat diretamente da ROM fornecida pelo usuário. Os arquivos e amostras originais não são distribuídos.
-- **Estado real:** ainda não há reprodução audível. O hook PXI em runtime/hle.c continua simulando o término das listas; não deve ser confundido com o driver final.
-
-Próximas partes: interpretar SSEQ; carregar instrumentos e zonas de SBNK/SWAR; implementar players/tracks e os 16 canais de hardware; processar as listas do driver de som via PXI; misturar em blocos fixos e entregar ao SDL2. A renderização em tempo real deverá evitar alocações e bloqueios, manter o estado entre blocos e usar fila limitada para desacoplar o jogo do dispositivo de áudio. O primeiro teste automatizado usa contêineres sintéticos e não substitui a comparação com o áudio original em uma ROM local.
+Detalhes, estado e o que falta em `docs/audio.md`.
 
 ## Controles configuráveis
 
@@ -76,7 +69,7 @@ A integração usa `g3d_hw_set_scale` e `g2d_hw_render_dsmem_scaled`, que mantê
 
 ## Próximas tarefas técnicas
 
-1. **Áudio:** implementar sequenciador SSEQ, instrumentos SBNK/SWAR, driver PXI, mixer e saída SDL2; validar músicas, efeitos e sincronização com a execução do jogo.
+1. **Áudio:** alarmes de streaming e validação de músicas, efeitos e gritos em batalha e em mais mapas.
 2. **Perfilamento com cenas reais:** coletar medições em interiores, Twinleaf Town, rotas e transições, comparando 1x/2x, layout DS/widescreen e filtros. O perfil atual mede tempo de CPU por fase; memória e taxa de acerto do cache ainda precisam de instrumentação própria.
 3. **Limites de câmera/mapa:** testar cidades, interiores, rotas, pontes e transições; identificar quando o campo alargado ultrapassa os blocos carregados e projetar uma expansão segura da janela de mapas.
 4. **Qualidade 3D:** comparar capturas com uma referência confiável do mesmo jogo para encontrar diferenças de geometria, transparência, textura, iluminação, sombras, fog e depth buffer.
@@ -151,6 +144,6 @@ Os testes sintéticos validam composição e presets; eles não substituem o tes
 ## Limites atuais do port
 
 - O 3D foi conferido visualmente no quarto, na casa e em Twinleaf Town; não há comparação pixel a pixel concluída com um console.
-- O ARM7 não é executado; som, save, energia e parte da comunicação de hardware ainda têm implementações provisórias.
+- O ARM7 não é executado; save, energia e parte da comunicação de hardware ainda têm implementações provisórias.
 - Não há relógio de ciclos completo; os VBlanks durante carregamentos usam estimativas.
 - Batalhas e a cobertura de mapas além da primeira cidade ainda precisam de validação.

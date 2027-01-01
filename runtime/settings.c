@@ -9,7 +9,8 @@ static const struct { const char *key; int choices, initial; } TABLE[PLAT_SET_CO
     {"camera", 3, 0}, {"show_fps", 2, 0}, {"turbo_speed", 4, 1},
     {"turbo_mode", 2, 0}, {"pause_unfocused", 2, 0},
     {"auto_run", 2, 0}, {"stick_deadzone", 4, 2},
-    {"cursor_deadzone", 4, 1}, {"cursor_speed", 4, 1}
+    {"cursor_deadzone", 4, 1}, {"cursor_speed", 4, 1},
+    {"volume", 11, 10}
 };
 
 static int values[PLAT_SET_COUNT];

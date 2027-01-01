@@ -27,7 +27,15 @@ O áudio não executará o ARM7 como uma segunda CPU. O runtime deverá interpre
 - runtime/audio_mixer.c: mixer de 16 vozes com fase Q32.32, interpolação, ajuste de pitch, volume, pan e envelopes; renderização sem alocação.
 - tests/test_audio_data.c e tests/test_audio_sseq.c: testes sintéticos de tabelas SDAT/FAT, SWAR, PCM/ADPCM, cabeçalho SSEQ, tracks e eventos.
 
-**Ainda não há som reproduzido.** O player já executa tracks SSEQ e emite eventos de nota, mas ainda não conecta esses eventos aos instrumentos/vozes, nem ao driver PXI ou ao dispositivo SDL2. O contador PXI em runtime/hle.c permanece provisório e responde que as listas terminaram sem executar o driver. O player de tracks SSEQ, a integração de SBNK/SWAR com as vozes, o driver PXI e a saída SDL2 serão implementados em etapas seguintes.
+## O que toca hoje
+
+O som sai pelo caminho do próprio jogo: a biblioteca SND recompilada monta as listas de comandos e `runtime/sound.c` as executa no lugar do ARM7. O sequenciador e os 16 canais vêm do eidos (`third_party/eidos/ORIGEM.md`), e a saída é SDL2 a 32768 Hz estéreo. Há um controle de volume em Options > Comfort.
+
+Os módulos `runtime/audio_*.c` acima continuam no repositório com seus testes, mas não participam da reprodução.
+
+Diagnóstico: `PLAT_AUDIO_TRACE=1` lista sequências e canais diretos; no modo sem janela, `PLAT_AUDIO_DUMP=saida.wav` grava a mistura.
+
+**Falta:** alarmes de áudio (usados por streaming), conferir músicas e efeitos em batalha e em mais mapas, ouvir em Windows e comparar com um console.
 
 ## Requisitos de desempenho e robustez
 
@@ -38,11 +46,3 @@ O áudio não executará o ARM7 como uma segunda CPU. O runtime deverá interpre
 - Conversão/resampling para o formato realmente aberto no SDL2, com limites e saturação explícitos.
 - Testes determinísticos para parser, sequenciador, driver, mixer, loops e sincronização.
 - Os arquivos originais da ROM nunca são adicionados ao repositório.
-
-## Próximas etapas
-
-1. Mapear e validar na decompilação pret/pokeplatinum as estruturas, IDs e argumentos exatos das listas PXI usadas pelo jogo.
-2. Completar os opcodes SSEQ de loop/variáveis usados por Platinum e ligar eventos de nota a SBNK/SWAR e às 16 vozes do mixer.
-3. Substituir a simulação PXI por um driver nativo que percorra listas de comandos com limites, validação de memória e conclusão compartilhada.
-4. Integrar SDL2 Queue Audio com sincronização, pause/resume, volume e diagnóstico de underruns.
-5. Comparar músicas, efeitos e sincronização contra referências do mesmo jogo em uma ROM fornecida localmente.

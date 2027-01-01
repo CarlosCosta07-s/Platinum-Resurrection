@@ -73,6 +73,7 @@ VIDEO_ROWS[] = {
      {"Low", "Original", "High", "Very high"}},
     {PLAT_SET_CURSOR_SPEED, "Touch Cursor Speed", "Adjust how quickly the right stick moves the touch cursor.",
      {"Slow", "Normal", "Fast", "Very fast"}},
+    {PLAT_SET_VOLUME, "Volume", "Overall loudness of the port.", {0}},
 };
 
 static uint32_t game_entry, game_data;
@@ -376,6 +377,11 @@ void plat_options_view(PlatOptionsView *v)
                 continue;
             }
             value = sel < 3u && GAME_VALUES[i][sel] ? GAME_VALUES[i][sel] : "?";
+        } else if (t == PLAT_TAB_COMFORT && COMFORT_ROWS[i].setting == PLAT_SET_VOLUME) {
+            v->labels[i] = COMFORT_ROWS[i].label;
+            snprintf(v->values[i], sizeof v->values[i], "%d%%",
+                     plat_setting(PLAT_SET_VOLUME) * 10);
+            continue;
         } else {
             PlatSetting s = t == PLAT_TAB_VIDEO ? VIDEO_ROWS[i].setting : COMFORT_ROWS[i].setting;
             v->labels[i] = t == PLAT_TAB_VIDEO ? VIDEO_ROWS[i].label : COMFORT_ROWS[i].label;
