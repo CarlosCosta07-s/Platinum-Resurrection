@@ -64,6 +64,8 @@ static int intercept(Cpu *s)
     transfers++;
     plat_native_menu_observe(s->pc, s->r[0]);
     plat_field_control_observe(s->pc, s->r[0], hle_frames);
+    plat_field_events_observe_context(s->pc, s->r[0], s->r[1],
+                                      s->r[14], hle_frames);
     plat_field_events_observe(s->pc, s->r[0], s->r[1], s->r[2], hle_frames);
     plat_map_flow_observe(s->pc, s->r[0], s->r[1], hle_frames);
     plat_title_observe(s->pc, s->r[0]);
@@ -296,7 +298,9 @@ int main(int argc, char **argv)
                            sym_addr("ScriptManager_Set"),
                            sym_addr("ScriptManager_Start"),
                            sym_addr("ScriptManager_Change"),
-                           sym_addr_any("FieldTask_RunScript"));
+                           sym_addr_any("FieldTask_RunScript"),
+                           sym_addr_any("FieldInput_Process"),
+                           sym_addr("FieldSystem_RunInitScript"));
     plat_map_flow_init(sym_addr("HandleInputsEventsAndProcesses"),
                        sym_addr_any("FieldTransition_FinishMap"),
                        sym_addr_any("FieldTransition_StartMap"),

@@ -71,6 +71,7 @@ static void make_script_task(uint32_t task, uint32_t manager, uint16_t id,
 {
     mem_w32(task + 0x04u, SCRIPT_TASK | 1u); /* ponteiro de função Thumb */
     mem_w32(task + 0x0Cu, manager);
+    mem_w32(task + 0x18u, FIELD_SYSTEM);
     mem_w32(manager, SCRIPT_MAGIC);
     mem_w8(manager + 0x04u, script_state);
     mem_w8(manager + 0x09u, contexts);
@@ -88,11 +89,23 @@ int main(void)
 
     memset(ram, 0, sizeof ram);
     plat_field_events_init(FIELD_LOOP, SCRIPT_SET, SCRIPT_START,
-                           SCRIPT_CHANGE, SCRIPT_TASK);
+                           SCRIPT_CHANGE, SCRIPT_TASK, 0x02018500u,
+                           0x02018600u);
+
+    /*
+     * O A foi processado por FieldInput_Process: bit 0 = interact,
+     * pressedKeys e heldKeys permanecem os bits originais do DS.
+     */
+    mem_w16(RAM_BASE + 0x2000u, 1u);
+    mem_w16(RAM_BASE + 0x2004u, 1u);
+    mem_w16(RAM_BASE + 0x2006u, 1u);
+    plat_field_events_observe_context(0x02018500u, RAM_BASE + 0x2000u,
+                                      FIELD_SYSTEM, 0x02018700u, 9ul);
 
     /* Set inicia um script associado a um objeto do mapa, como um NPC. */
     plat_field_events_observe(SCRIPT_SET, FIELD_SYSTEM, 0x1234u,
-                              RAM_BASE + 0x2000u, 10ul);
+                              RAM_BASE + 0x3000u, 10ul);
+    plat_field_events_observe_context(0x02018700u, 0u, 0u, 0u, 10ul);
     plat_field_events_get_state(&state);
     assert(state.queued_count == 1u && state.started_count == 0u);
 
@@ -102,6 +115,9 @@ int main(void)
     plat_field_events_get_state(&state);
     assert(state.active && state.script_id == 0x1234u);
     assert(state.operation == PLAT_FIELD_SCRIPT_SET && state.object_bound);
+    assert(state.trigger == PLAT_FIELD_TRIGGER_PLAYER_INPUT);
+    assert(state.input_flags == 1u);
+    assert(state.pressed_keys == 1u && state.held_keys == 1u);
     assert(state.script_state == 1u && state.active_contexts == 1u);
     assert(state.started_count == 1u && state.completed_count == 0u);
 
@@ -129,6 +145,7 @@ int main(void)
     plat_field_events_get_state(&state);
     assert(state.active && state.script_id == 0x3333u);
     assert(state.operation == PLAT_FIELD_SCRIPT_START && !state.object_bound);
+    assert(state.trigger == PLAT_FIELD_TRIGGER_AUTOMATIC);
     assert(state.started_count == 3u && state.completed_count == 2u);
     assert(state.queued_count == 3u);
 
@@ -138,11 +155,34 @@ int main(void)
     plat_field_events_get_state(&state);
     assert(!state.active && state.completed_count == 3u);
 
+    /*
+     * A tabela de eventos por quadro tem prioridade sobre os comandos do
+     * jogador: RunInitScript(type=1) chama ScriptManager_Set antes de retornar.
+     */
+    plat_field_events_observe_context(0x02018600u, FIELD_SYSTEM, 0u,
+                                      0x02018800u, 19ul);
+    plat_field_events_observe_context(0x02018600u, FIELD_SYSTEM, 1u,
+                                      0x02018800u, 20ul);
+    plat_field_events_observe(SCRIPT_SET, FIELD_SYSTEM, 0x4444u, 0u, 20ul);
+    make_script_task(TASK_A, MANAGER_B, 0x4444u, 0u, 1u);
+    set_current_task(TASK_A);
+    plat_field_events_observe(FIELD_LOOP, FIELD_SYSTEM, 0u, 0u, 21ul);
+    plat_field_events_get_state(&state);
+    assert(state.active && state.script_id == 0x4444u);
+    assert(state.trigger == PLAT_FIELD_TRIGGER_FRAME_TABLE);
+    assert(state.operation == PLAT_FIELD_SCRIPT_SET && !state.object_bound);
+    assert(state.started_count == 4u && state.completed_count == 3u);
+    plat_field_events_observe_context(0x02018800u, 1u, 0u, 0u, 21ul);
+    set_current_task(0u);
+    plat_field_events_observe(FIELD_LOOP, FIELD_SYSTEM, 0u, 0u, 22ul);
+    plat_field_events_get_state(&state);
+    assert(!state.active && state.completed_count == 4u);
+
     /* Tarefas desconhecidas e ponteiros inválidos não viram scripts. */
     mem_w32(FIELD_SYSTEM + 0x10u, 0x01000000u);
-    plat_field_events_observe(FIELD_LOOP, FIELD_SYSTEM, 0u, 0u, 18ul);
+    plat_field_events_observe(FIELD_LOOP, FIELD_SYSTEM, 0u, 0u, 23ul);
     plat_field_events_get_state(&state);
-    assert(!state.active && state.started_count == 3u);
+    assert(!state.active && state.started_count == 4u);
 
     puts("original field script lifecycle observer tests: PASS");
     return 0;
