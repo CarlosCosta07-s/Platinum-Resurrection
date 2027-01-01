@@ -20,7 +20,7 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Imagem 2D (compositor do eidos) | pronto |
 | Janela, teclado, mouse e controle (Windows e Linux) | pronto; remapeamento de teclado e gamepad com persistência |
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
-| Áudio | leitores SDAT/SWAR/SWAV, decodificadores PCM8/PCM16/IMA-ADPCM e parser SSEQ e resolvedor SBNK; player, PXI e saída SDL2 pendentes |
+| Áudio | leitores SDAT/SWAR/SWAV, decodificadores PCM8/PCM16/IMA-ADPCM e parser SSEQ e resolvedor SBNK; player SSEQ em tempo real, PXI e saída SDL2 pendentes |
 | Armazenamento nativo | 4 slots manuais + checkpoint automático após gravações bem-sucedidas; restauração do autosave disponível pela API interna |
 | Save Center | 4 slots manuais, autosave restaurável para slot manual, gerenciamento e exclusão confirmada |
 | Menus nativos | painel de pausa, Save Center, diálogos simples e listas roláveis; primeira interface própria da Bolsa; lógica e callbacks preservados |
@@ -178,6 +178,7 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `runtime/audio_assets.c`, `runtime/audio_assets.h` carregamento dos recursos de áudio da ROM
 - `runtime/audio_sseq.c`, `runtime/audio_sseq.h` leitura de cabeçalho, divisão de tracks e decodificação de eventos SSEQ
 - `runtime/audio_bank.c`, `runtime/audio_bank.h` leitura de instrumentos SBNK e seleção de regiões por nota
+- `runtime/audio_mixer.c`, `runtime/audio_mixer.h` mixer de 16 vozes com pitch, pan, volume e envelopes
 - `runtime/camera.c`, `runtime/quality.c`, `runtime/profiler.c` câmera, escala 3D e medição de fases
 - `runtime/bindings.c`, `runtime/bindings.h` remapeamento persistente dos 12 comandos DS para teclado e gamepad
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos

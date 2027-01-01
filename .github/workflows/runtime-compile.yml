@@ -67,6 +67,13 @@ jobs:
             -o build/test-audio-bank
           ./build/test-audio-bank
 
+      - name: Compile and run native fixed-point audio mixer tests
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iruntime \
+            runtime/audio_mixer.c tests/test_audio_mixer.c \
+            -o build/test-audio-mixer
+          ./build/test-audio-mixer
+
       - name: Link and run the synthetic 3D hardware test
         run: |
           gcc -std=gnu11 -O2 -ffunction-sections -fdata-sections \
