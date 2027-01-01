@@ -22,7 +22,7 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
 | Som | falta |
 | Armazenamento nativo | 4 slots manuais + checkpoint automático após gravações bem-sucedidas; restauração do autosave disponível pela API interna |
-| Save Center | 4 slots manuais, estados/gerações, autosave separado e gerenciamento com exclusão confirmada |
+| Save Center | 4 slots manuais, autosave restaurável para slot manual, gerenciamento e exclusão confirmada |
 | Menus nativos | painel de pausa, Save Center, diálogos simples e listas roláveis; primeira interface própria da Bolsa; lógica e callbacks preservados |
 
 
@@ -47,6 +47,8 @@ Segue a ideia do modo de uma tela do [eidos](https://github.com/Project-Holon/ei
 - **F7:** alterna a resolução interna do 3D entre nativa e 2x. A opção 2x rasteriza quatro vezes mais pixels e pode reduzir a velocidade em CPUs mais fracas.
 - **F8:** alterna entre filtragem de pixels nítida (nearest) e suave (linear).
 - **Controle:** suporte SDL GameController para direcional, analógico esquerdo, botões, Start/Back e ombros.
+
+No Save Center, a aba Manage permite restaurar o último autosave para o slot manual selecionado (R no teclado ou RB no controle), sempre com confirmação explícita; a restauração não apaga o arquivo de autosave.
 
 O modo de duas telas e a resolução 3D nativa continuam sendo as opções de compatibilidade e desempenho. O enquadramento ampliado ainda precisa de validação em mapas com limites próximos: o carregamento de blocos além da área normal do jogo não foi expandido nesta etapa. O painel de pausa foi redesenhado como um centro de navegação com duas áreas: categorias à esquerda e conteúdo contextual à direita. Ao destacar **Save**, o conteúdo apresenta os quatro slots manuais, o slot ativo e o estado separado do autosave. A ação de salvar continua usando o fluxo original do jogo, que persiste no slot ativo; a troca de slot é feita no Save Center de inicialização, antes de carregar os dados em memória.
 

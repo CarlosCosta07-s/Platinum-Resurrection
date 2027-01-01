@@ -90,7 +90,7 @@ A ponte de compatibilidade também está conectada às três rotinas globais do 
 
 ## Save Center
 
-O runtime abre o **Save Center**, parte da mesma linguagem visual da nova interface. A tela apresenta os quatro slots manuais, status e geração, além do autosave em uma área separada. A aba Continue seleciona o slot de inicialização. A aba Manage (Tab) permite apagar slots manuais, sempre com confirmação explícita; o autosave não é apagado por essa tela. A troca do slot ativo acontece antes do boot, pois substituir os dados de save de uma partida já carregada exige reinicializar o estado do jogo.
+O runtime abre o **Save Center**, parte da mesma linguagem visual da nova interface. A tela apresenta os quatro slots manuais, status e geração, além do autosave em uma área separada. A aba Continue seleciona o slot de inicialização. A aba Manage (Tab) permite apagar slots manuais ou restaurar o checkpoint automático para o slot selecionado, sempre com confirmação explícita; o arquivo de autosave é preservado após a restauração. A troca do slot ativo acontece antes do boot, pois substituir os dados de save de uma partida já carregada exige reinicializar o estado do jogo.
 
 ## Menus nativos e tela única
 

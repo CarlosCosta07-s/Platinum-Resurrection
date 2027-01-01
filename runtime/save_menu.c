@@ -169,6 +169,13 @@ static MenuSlotView query_slot(SaveStoreSlot slot)
     return view;
 }
 
+static int autosave_restorable(void)
+{
+    SaveStoreInfo info;
+    return save_store_get_info(SAVE_STORE_AUTOSAVE, &info) == SAVE_STORE_OK &&
+           info.payload_size == SAVE_COMPAT_FLASH_SIZE;
+}
+
 static const char *autosave_status(void)
 {
     SaveStoreInfo info;
@@ -224,7 +231,7 @@ static void draw_slot(SDL_Renderer *renderer, unsigned index, int selected,
 
 static void draw_menu(SDL_Renderer *renderer, const MenuSlotView views[SLOT_COUNT],
                       const char *autosave, unsigned selected, int manage_mode,
-                      int confirm_delete, const char *message)
+                      int confirm_delete, int confirm_restore, const char *message)
 {
     SDL_Color white = {233, 242, 247, 255};
     SDL_Color muted = {80, 107, 126, 255};
@@ -259,16 +266,21 @@ static void draw_menu(SDL_Renderer *renderer, const MenuSlotView views[SLOT_COUN
     draw_text(renderer, 91, 311, autosave, 1, muted);
     draw_text(renderer, 21, 325, "SEPARATE FROM MANUAL SLOTS", 1, muted);
 
-    if (confirm_delete) {
+    if (confirm_delete || confirm_restore) {
         fill_rect(renderer, 25, 142, 206, 92, (SDL_Color){24, 51, 72, 255});
         fill_rect(renderer, 28, 145, 200, 86, (SDL_Color){238, 243, 246, 255});
         fill_rect(renderer, 28, 145, 200, 2, gold);
-        draw_centered(renderer, 157, "DELETE MANUAL SLOT?", 1,
+        draw_centered(renderer, 157,
+                      confirm_restore ? "RESTORE AUTOSAVE?" : "DELETE MANUAL SLOT?", 1,
                       (SDL_Color){36, 63, 82, 255});
         draw_centered(renderer, 174,
-                       selected == 0 ? "SLOT 01" : selected == 1 ? "SLOT 02" :
-                       selected == 2 ? "SLOT 03" : "SLOT 04",
-                       2, gold);
+                      confirm_restore
+                          ? (selected == 0 ? "OVERWRITE SLOT 01" :
+                             selected == 1 ? "OVERWRITE SLOT 02" :
+                             selected == 2 ? "OVERWRITE SLOT 03" : "OVERWRITE SLOT 04")
+                          : (selected == 0 ? "SLOT 01" : selected == 1 ? "SLOT 02" :
+                             selected == 2 ? "SLOT 03" : "SLOT 04"),
+                      confirm_restore ? 1u : 2u, gold);
         draw_centered(renderer, 204, "ENTER / A: CONFIRM", 1, muted);
         draw_centered(renderer, 217, "ESC / B: CANCEL", 1, muted);
     } else {
@@ -281,13 +293,14 @@ static void draw_menu(SDL_Renderer *renderer, const MenuSlotView views[SLOT_COUN
             draw_centered(renderer, 345, "ARROWS / W S: SELECT SLOT", 1, muted);
         }
         if (manage_mode) {
-            draw_centered(renderer, 359, "TAB: BACK TO CONTINUE", 1,
+            draw_centered(renderer, 359, "R / RB: RESTORE AUTOSAVE", 1, muted);
+            draw_centered(renderer, 373, "TAB: BACK | ESC/B: EXIT", 1,
                           (SDL_Color){35, 67, 87, 255});
         } else {
             draw_centered(renderer, 359, "ENTER / A: LOAD SELECTED SLOT", 1,
                           (SDL_Color){35, 67, 87, 255});
+            draw_centered(renderer, 373, "ESC / B: EXIT", 1, muted);
         }
-        draw_centered(renderer, 373, "ESC / B: EXIT", 1, muted);
     }
     SDL_RenderPresent(renderer);
 }
@@ -305,6 +318,8 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
     unsigned selected;
     int manage_mode = 0;
     int confirm_delete = 0;
+    int confirm_restore = 0;
+    int can_restore_autosave;
     char message[48] = "";
 
     if (!renderer || !selected_slot || initial_slot < 1 || initial_slot > SLOT_COUNT)
@@ -313,12 +328,13 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
     for (unsigned i = 0; i < SLOT_COUNT; i++)
         views[i] = query_slot((SaveStoreSlot)i);
     auto_status = autosave_status();
+    can_restore_autosave = autosave_restorable();
     selected = initial_slot - 1u;
 
     for (;;) {
         SDL_Event event;
         draw_menu(renderer, views, auto_status, selected,
-                  manage_mode, confirm_delete, message);
+                  manage_mode, confirm_delete, confirm_restore, message);
         if (message[0]) message[0] = '\0';
 
         while (SDL_PollEvent(&event)) {
@@ -327,23 +343,36 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
                 return 0;
             case SDL_KEYDOWN:
                 if (event.key.repeat) break;
-                if (confirm_delete) {
+                if (confirm_delete || confirm_restore) {
                     SDL_Keycode key = event.key.keysym.sym;
                     if (key == SDLK_RETURN || key == SDLK_KP_ENTER ||
                         key == SDLK_y || key == SDLK_SPACE) {
-                        SaveStoreResult result =
-                            save_store_delete((SaveStoreSlot)selected);
-                        if (result == SAVE_STORE_OK) {
-                            views[selected] = query_slot((SaveStoreSlot)selected);
-                            snprintf(message, sizeof message, "SLOT EXCLUIDO");
+                        if (confirm_restore) {
+                            SaveCompatResult result =
+                                save_compat_restore_autosave((SaveStoreSlot)selected);
+                            if (result == SAVE_COMPAT_OK) {
+                                views[selected] = query_slot((SaveStoreSlot)selected);
+                                snprintf(message, sizeof message, "AUTOSAVE RESTAURADO");
+                            } else {
+                                snprintf(message, sizeof message, "FALHA AO RESTAURAR");
+                            }
+                            confirm_restore = 0;
                         } else {
-                            snprintf(message, sizeof message, "FALHA AO EXCLUIR");
+                            SaveStoreResult result =
+                                save_store_delete((SaveStoreSlot)selected);
+                            if (result == SAVE_STORE_OK) {
+                                views[selected] = query_slot((SaveStoreSlot)selected);
+                                snprintf(message, sizeof message, "SLOT EXCLUIDO");
+                            } else {
+                                snprintf(message, sizeof message, "FALHA AO EXCLUIR");
+                            }
+                            confirm_delete = 0;
                         }
-                        confirm_delete = 0;
                     } else if (key == SDLK_ESCAPE || key == SDLK_n ||
                                key == SDLK_BACKSPACE) {
                         confirm_delete = 0;
-                        snprintf(message, sizeof message, "EXCLUSAO CANCELADA");
+                        confirm_restore = 0;
+                        snprintf(message, sizeof message, "ACAO CANCELADA");
                     }
                     break;
                 }
@@ -372,6 +401,15 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
                         snprintf(message, sizeof message, "SLOT SEM DADOS APAGAVEIS");
                     }
                     break;
+                case SDLK_r:
+                    if (!manage_mode) {
+                        snprintf(message, sizeof message, "ABRA GERENCIAR PARA RESTAURAR");
+                    } else if (can_restore_autosave) {
+                        confirm_restore = 1;
+                    } else {
+                        snprintf(message, sizeof message, "AUTOSAVE INDISPONIVEL");
+                    }
+                    break;
                 case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SPACE:
                     if (manage_mode) {
                         if (views[selected].can_delete) confirm_delete = 1;
@@ -396,21 +434,34 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
                 }
                 break;
             case SDL_CONTROLLERBUTTONDOWN:
-                if (confirm_delete) {
+                if (confirm_delete || confirm_restore) {
                     if (event.cbutton.button == SDL_CONTROLLER_BUTTON_A ||
                         event.cbutton.button == SDL_CONTROLLER_BUTTON_Y) {
-                        SaveStoreResult result =
-                            save_store_delete((SaveStoreSlot)selected);
-                        if (result == SAVE_STORE_OK) {
-                            views[selected] = query_slot((SaveStoreSlot)selected);
-                            snprintf(message, sizeof message, "SLOT EXCLUIDO");
+                        if (confirm_restore) {
+                            SaveCompatResult result =
+                                save_compat_restore_autosave((SaveStoreSlot)selected);
+                            if (result == SAVE_COMPAT_OK) {
+                                views[selected] = query_slot((SaveStoreSlot)selected);
+                                snprintf(message, sizeof message, "AUTOSAVE RESTAURADO");
+                            } else {
+                                snprintf(message, sizeof message, "FALHA AO RESTAURAR");
+                            }
+                            confirm_restore = 0;
                         } else {
-                            snprintf(message, sizeof message, "FALHA AO EXCLUIR");
+                            SaveStoreResult result =
+                                save_store_delete((SaveStoreSlot)selected);
+                            if (result == SAVE_STORE_OK) {
+                                views[selected] = query_slot((SaveStoreSlot)selected);
+                                snprintf(message, sizeof message, "SLOT EXCLUIDO");
+                            } else {
+                                snprintf(message, sizeof message, "FALHA AO EXCLUIR");
+                            }
+                            confirm_delete = 0;
                         }
-                        confirm_delete = 0;
                     } else if (event.cbutton.button == SDL_CONTROLLER_BUTTON_B) {
                         confirm_delete = 0;
-                        snprintf(message, sizeof message, "EXCLUSAO CANCELADA");
+                        confirm_restore = 0;
+                        snprintf(message, sizeof message, "ACAO CANCELADA");
                     }
                     break;
                 }
@@ -434,6 +485,11 @@ int save_menu_run(SDL_Renderer *renderer, unsigned initial_slot,
                     break;
                 case SDL_CONTROLLER_BUTTON_X:
                     if (manage_mode && views[selected].can_delete) confirm_delete = 1;
+                    break;
+                case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
+                    if (manage_mode && can_restore_autosave) confirm_restore = 1;
+                    else if (manage_mode)
+                        snprintf(message, sizeof message, "AUTOSAVE INDISPONIVEL");
                     break;
                 case SDL_CONTROLLER_BUTTON_Y:
                     manage_mode = !manage_mode;

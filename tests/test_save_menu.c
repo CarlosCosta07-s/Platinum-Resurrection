@@ -76,6 +76,38 @@ int main(void)
     CHECK(save_menu_run(renderer, 1, &selected) == 0);
     CHECK(save_store_get_info(SAVE_STORE_SLOT_1, &info) == SAVE_STORE_EMPTY);
 
+    /* Restauração funcional do autosave para o slot manual selecionado. */
+    payload = malloc(SAVE_COMPAT_FLASH_SIZE);
+    CHECK(payload != NULL);
+    memset(payload, 0xA5, SAVE_COMPAT_FLASH_SIZE);
+    CHECK(save_store_write(SAVE_STORE_AUTOSAVE, payload,
+                           SAVE_COMPAT_FLASH_SIZE) == SAVE_STORE_OK);
+    free(payload);
+
+    CHECK(push_key(SDLK_TAB));       /* Manage */
+    CHECK(push_key(SDLK_DOWN));      /* seleciona o slot 2 */
+    CHECK(push_key(SDLK_r));         /* solicita restauração */
+    CHECK(push_key(SDLK_RETURN));    /* confirma a substituição */
+    CHECK(push_key(SDLK_TAB));       /* Continue */
+    CHECK(push_key(SDLK_RETURN));    /* carrega o slot 2 */
+    selected = 0;
+    CHECK(save_menu_run(renderer, 1, &selected) == 1);
+    CHECK(selected == 2u);
+    CHECK(save_store_get_info(SAVE_STORE_SLOT_2, &info) == SAVE_STORE_OK);
+    CHECK(info.payload_size == SAVE_COMPAT_FLASH_SIZE);
+
+    {
+        uint8_t *restored = malloc(SAVE_COMPAT_FLASH_SIZE);
+        size_t restored_size = 0;
+        CHECK(restored != NULL);
+        CHECK(save_store_read(SAVE_STORE_SLOT_2, restored,
+                              SAVE_COMPAT_FLASH_SIZE, &restored_size) == SAVE_STORE_OK);
+        CHECK(restored_size == SAVE_COMPAT_FLASH_SIZE);
+        CHECK(restored[0] == 0xA5u &&
+              restored[SAVE_COMPAT_FLASH_SIZE - 1u] == 0xA5u);
+        free(restored);
+    }
+
     SDL_DestroyRenderer(renderer);
     SDL_FreeSurface(surface);
     SDL_Quit();
