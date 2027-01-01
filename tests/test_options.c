@@ -109,13 +109,6 @@ int main(void)
     assert(!strcmp(v.values[5], "Medium"));
     assert(!strcmp(v.values[6], "Normal"));
 
-    press(0x080u);                                /* Auto Run */
-    press(0x080u);                                /* Move Stick Deadzone */
-    press(0x080u);                                /* Touch Stick Deadzone */
-    press(0x080u);                                /* Touch Cursor Speed */
-    press(0x010u);                                /* Very fast */
-    assert(plat_setting(PLAT_SET_CURSOR_SPEED) == 2);
-    press(0x080u);                                /* volta para Turbo Speed */
     press(0x080u);                                /* Turbo Button */
     press(0x080u);                                /* Window Unfocused */
     press(0x080u);                                /* Auto Run */
@@ -127,6 +120,9 @@ int main(void)
     press(0x080u);                                /* Touch Stick Deadzone */
     press(0x010u);                                /* High */
     assert(plat_setting(PLAT_SET_CURSOR_DEADZONE) == 2);
+    press(0x080u);                                /* Touch Cursor Speed */
+    press(0x010u);                                /* Fast */
+    assert(plat_setting(PLAT_SET_CURSOR_SPEED) == 2);
     press(0x002u);                                /* fecha e persiste */
 
     plat_settings_load(".");
