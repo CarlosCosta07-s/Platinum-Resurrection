@@ -11,6 +11,10 @@ typedef enum {
     PLAT_SET_TURBO_SPEED,    /* 0=2x 1=3x 2=4x 3=sem limite */
     PLAT_SET_TURBO_MODE,     /* 0 = segurar, 1 = alternar */
     PLAT_SET_BACKGROUND,     /* sem foco: 0 = continua, 1 = pausa */
+    PLAT_SET_AUTO_RUN,        /* 0 = executar com B, 1 = corrida automática ao mover */
+    PLAT_SET_STICK_DEADZONE,  /* limites progressivos para o analógico esquerdo */
+    PLAT_SET_CURSOR_DEADZONE, /* limites progressivos para o analógico direito */
+    PLAT_SET_CURSOR_SPEED,    /* velocidade do cursor de toque */
     PLAT_SET_COUNT
 } PlatSetting;
 
