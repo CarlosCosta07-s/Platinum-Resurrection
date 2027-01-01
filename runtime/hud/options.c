@@ -46,28 +46,51 @@ static void paragraph(int x, int y, const char *s, int width)
     text(&FONT_BODY, x, y, line, WHITE, 0);
 }
 
-static void controls(void)
+static void controls(const PlatOptionsView *v)
 {
-    static const char *const rows[][3] = {
-        {"Move", "Arrow keys", "D-pad / left stick"},
-        {"Confirm (A)", "X", "A"}, {"Back / run (B)", "Z", "B"},
-        {"X  /  Y", "S  /  A", "X  /  Y"}, {"L  /  R", "Q  /  W", "LB  /  RB"},
-        {"Start", "Enter", "Start"}, {"Select", "Backspace", "Back"},
-        {"Turbo", "Tab", "Right stick click"},
-        {"Touch screen", "C / mouse", "Right stick, LT, RT"},
-        {"Options", "F1", "Left stick click"}
-    };
-
     panel(PLAT_OPT_ROW_X, PLAT_OPT_ROW_Y, 1180, 482, 238);
-    text(&FONT_SMALL, 380, PLAT_OPT_ROW_Y + 20, "KEYBOARD", GOLD, 0);
-    text(&FONT_SMALL, 760, PLAT_OPT_ROW_Y + 20, "GAMEPAD", GOLD, 0);
-    for (unsigned i = 0; i < sizeof rows / sizeof rows[0]; i++) {
-        int y = PLAT_OPT_ROW_Y + 58 + (int)i * 41;
+    text(&FONT_SMALL, 390, PLAT_OPT_ROW_Y + 20, "KEYBOARD", GOLD, 0);
+    text(&FONT_SMALL, 790, PLAT_OPT_ROW_Y + 20, "GAMEPAD", GOLD, 0);
 
-        rect(80, y - 6, 1120, 1, SLATE, 255);
-        text(&FONT_BODY, 90, y, rows[i][0], MUTED, 0);
-        text(&FONT_BODY, 380, y, rows[i][1], WHITE, 0);
-        text(&FONT_BODY, 760, y, rows[i][2], WHITE, 0);
+    for (unsigned i = 0; i < PLAT_OPT_CONTROL_ROWS; i++) {
+        int y = PLAT_OPT_ROW_Y + 62 + (int)i * 31;
+        int selected = i == v->row;
+        int keyboard_on = selected && v->control_device == 0u;
+        int gamepad_on = selected && v->control_device == 1u;
+
+        rect(80, y - 5, 1120, 1, SLATE, 255);
+        if (selected)
+            rect(82, y - 3, 1116, 26, (Rgb){49, 66, 88}, 255);
+
+        text(&FONT_BODY, 90, y + 2, v->control_labels[i],
+             selected ? GOLD : MUTED, 0);
+
+        if (keyboard_on)
+            brush(315, y - 5, 300, 26);
+        else
+            plate(315, y - 5, 300, 26, 7, SLATE, CHARCOAL, 240);
+        centered(&FONT_BODY, 465, y + 8, 
+                 v->control_capture && keyboard_on ? "Press a key..." :
+                 v->control_keyboard[i], keyboard_on ? INK : WHITE);
+
+        if (gamepad_on)
+            brush(705, y - 5, 300, 26);
+        else
+            plate(705, y - 5, 300, 26, 7, SLATE, CHARCOAL, 240);
+        centered(&FONT_BODY, 855, y + 8,
+                 v->control_capture && gamepad_on ? "Press a button..." :
+                 v->control_gamepad[i], gamepad_on ? INK : WHITE);
+    }
+
+    rect(80, 596, 1120, 1, SLATE, 255);
+    if (v->control_capture) {
+        text(&FONT_BODY, 90, 610, v->control_status, GOLD, 0);
+        text(&FONT_SMALL, 90, 632, "Press ESC to cancel.", MUTED, 0);
+    } else {
+        text(&FONT_SMALL, 90, 610,
+             "UP / DOWN: select action   LEFT / RIGHT: choose device   A: remap",
+             WHITE, 0);
+        text(&FONT_SMALL, 90, 632, v->control_status, MUTED, 0);
     }
 }
 
@@ -84,7 +107,7 @@ void recipe_options(const PlatOptionsView *v)
     tabs_bar(v);
 
     if (v->tabs[v->tab] == PLAT_TAB_CONTROLS) {
-        controls();
+        controls(v);
     } else {
         for (unsigned i = 0; i < v->row_count; i++) {
             int y = PLAT_OPT_ROW_Y + (int)i * PLAT_OPT_ROW_H, on = i == v->row;
@@ -111,6 +134,7 @@ void recipe_options(const PlatOptionsView *v)
     footer();
     hx = hint(50, H - 48, "L", "");
     hx = hint(hx - 20, H - 48, "R", "Tab");
-    hx = hint(hx, H - 48, "A", "Change");
+    hx = hint(hx, H - 48, "A",
+              v->tabs[v->tab] == PLAT_TAB_CONTROLS ? "Rebind" : "Change");
     hint(hx, H - 48, "B", "Save and close");
 }
