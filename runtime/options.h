@@ -9,6 +9,7 @@
  * não recebe botões.
  */
 #define PLAT_OPT_MAX_ROWS 8
+#define PLAT_OPT_CONTROL_ROWS 12u
 
 /* geometria no quadro 1280x720, comum ao desenho e ao mouse */
 #define PLAT_OPT_TAB_X 50
@@ -35,6 +36,12 @@ typedef struct {
     const char *labels[PLAT_OPT_MAX_ROWS];
     char values[PLAT_OPT_MAX_ROWS][20];
     const char *help;
+    const char *control_labels[PLAT_OPT_CONTROL_ROWS];
+    char control_keyboard[PLAT_OPT_CONTROL_ROWS][40];
+    char control_gamepad[PLAT_OPT_CONTROL_ROWS][24];
+    unsigned control_device;             /* 0 = teclado, 1 = gamepad */
+    int control_capture;
+    char control_status[72];
 } PlatOptionsView;
 
 void plat_options_init(uint32_t game_options_main);
@@ -44,6 +51,10 @@ uint16_t plat_options_filter(uint16_t pressed);
 int plat_options_is_open(void);
 void plat_options_toggle(void);                 /* F1 / L3 */
 void plat_options_click(int x, int y);          /* mouse, no quadro 1280x720 */
+int plat_options_capture_active(void);
+int plat_options_capture_keyboard(int scancode);
+int plat_options_capture_gamepad(int button);
+void plat_options_capture_cancel(void);
 void plat_options_view(PlatOptionsView *view);
 void plat_options_advance_frame(void);
 
