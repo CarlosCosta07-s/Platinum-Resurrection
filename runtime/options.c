@@ -65,9 +65,9 @@ VIDEO_ROWS[] = {
     {PLAT_SET_AUTO_RUN, "Auto Run", "Hold the run button automatically while moving freely in the field.",
      {"Off", "On"}},
     {PLAT_SET_STICK_DEADZONE, "Move Stick Deadzone", "Higher values ignore more accidental movement near the stick center.",
-     {"Low", "Medium", "High", "Very high"}},
+     {"Very low", "Low", "Original", "High"}},
     {PLAT_SET_CURSOR_DEADZONE, "Touch Stick Deadzone", "Adjust how far the right stick must move before the touch cursor responds.",
-     {"Low", "Medium", "High", "Very high"}},
+     {"Low", "Original", "High", "Very high"}},
     {PLAT_SET_CURSOR_SPEED, "Touch Cursor Speed", "Adjust how quickly the right stick moves the touch cursor.",
      {"Slow", "Normal", "Fast", "Very fast"}},
 };
@@ -291,15 +291,16 @@ void plat_options_click(int x, int y)
     unsigned n;
 
     if (!plat_options_is_open() || (game_closing && !manual_open)) return;
-    if (control_capture) return;
 
-    /* Fechar e trocar de aba continuam disponíveis em todas as categorias. */
+    /* Fechar continua disponível mesmo durante a captura de um vínculo. */
     if (inside(x, y, PLAT_OPT_CLOSE_X, PLAT_OPT_CLOSE_Y,
                PLAT_OPT_CLOSE_W, PLAT_OPT_CLOSE_H)) {
         close_screen();
         return;
     }
+    if (control_capture) return;
 
+    /* Trocar de aba continua disponível em todas as categorias. */
     n = tabs(list);
     for (unsigned i = 0; i < n; i++) {
         if (inside(x, y, PLAT_OPT_TAB_X + (int)i * PLAT_OPT_TAB_W,
