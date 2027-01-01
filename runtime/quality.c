@@ -32,6 +32,13 @@ void plat_quality_cycle(void)
     g3d_hw_set_scale(g_scale);
 }
 
+void plat_quality_set(unsigned scale)
+{
+    if (scale < PLAT_QUALITY_MIN || scale > PLAT_QUALITY_MAX || scale == g_scale) return;
+    g_scale = scale;
+    g3d_hw_set_scale(g_scale);
+}
+
 unsigned plat_quality_scale(void)
 {
     return g_scale;

@@ -7,6 +7,7 @@
 #include <time.h>
 #include "host.h"
 #include "save_compat.h"
+#include "options.h"
 #include "hw3d.h"
 
 unsigned long hle_frames;
@@ -258,16 +259,21 @@ static void keys_update(unsigned long frame)
     touching = host_input.touching;
     touch_x = host_input.x;
     touch_y = host_input.y;
-    keys &= (uint16_t)~(host_input.keys & 0x03FF);
-    /* X e Y passam pelo ARM7, numa palavra da memória compartilhada */
-    mem_w16(0x027FFFA8u, (uint16_t)(0x2C00 & ~(host_input.keys & 0x0C00)));
+    uint16_t pressed = host_input.keys & 0x0FFF;
     if (button[0] && frame >= at) {
         if (sscanf(button, "T%u/%u", &touch_x, &touch_y) == 2) touching = 1;
         for (int i = 0; i < 10; i++)
-            if (!strcmp(button, names[i])) keys &= (uint16_t)~(1u << i);
-        if (!strcmp(button, "X")) mem_w16(0x027FFFA8u, 0x2C00 & ~0x0400);
-        if (!strcmp(button, "Y")) mem_w16(0x027FFFA8u, 0x2C00 & ~0x0800);
+            if (!strcmp(button, names[i])) pressed |= (uint16_t)(1u << i);
+        if (!strcmp(button, "X")) pressed |= 0x0400u;
+        if (!strcmp(button, "Y")) pressed |= 0x0800u;
+        if (!strcmp(button, "F1") && frame == at) plat_options_toggle();
     }
+    /* a tela de opções do port segura os botões enquanto está aberta */
+    pressed = plat_options_filter(pressed);
+    if (plat_options_is_open()) touching = 0;
+    keys &= (uint16_t)~(pressed & 0x03FF);
+    /* X e Y passam pelo ARM7, numa palavra da memória compartilhada */
+    mem_w16(0x027FFFA8u, (uint16_t)(0x2C00 & ~(pressed & 0x0C00)));
     mem_w16(0x04000130u, keys);
 }
 

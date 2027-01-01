@@ -126,3 +126,9 @@ jobs:
             -Ithird_party/eidos/engine/frame \
             runtime/profiler.c tests/test_profiler.c -o build/test-profiler
           ./build/test-profiler
+      - name: Run the port options test
+        run: |
+          mkdir -p build
+          gcc -std=gnu11 -Wall -Wextra -Werror \
+            -Iruntime runtime/options.c runtime/settings.c tests/test_options.c -o build/test-options
+          (cd build && ./test-options)

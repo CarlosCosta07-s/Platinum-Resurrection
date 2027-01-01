@@ -88,6 +88,13 @@ void plat_camera_cycle(void)
     g_preset = (g_preset + 1u) % CAMERA_PRESET_COUNT;
 }
 
+void plat_camera_set(unsigned preset)
+{
+    if (preset < CAMERA_PRESET_COUNT) g_preset = preset;
+}
+
+unsigned plat_camera_preset(void) { return g_preset; }
+
 const char *plat_camera_name(void)
 {
     static const char *const names[CAMERA_PRESET_COUNT] = {

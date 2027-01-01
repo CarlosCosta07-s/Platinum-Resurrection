@@ -18,6 +18,8 @@
 #include "native_menu.h"
 #include "title_scene.h"
 #include "dialog.h"
+#include "options.h"
+#include "settings.h"
 
 #define TRACE 16
 
@@ -58,6 +60,7 @@ static int intercept(Cpu *s)
     plat_native_menu_observe(s->pc, s->r[0]);
     plat_title_observe(s->pc, s->r[0]);
     plat_dialog_observe(s->pc, s->r[0]);
+    plat_options_observe(s->pc, s->r[0]);
     if (tracing) {
         const char *name = sym_name(s->pc);
         if (name) {
@@ -171,6 +174,26 @@ static int save_store_init_host(void)
 }
 
 
+/* Preferências do port; variáveis de ambiente têm prioridade. */
+static void load_settings(void)
+{
+    const char *override = getenv("PLAT_SAVE_DIR");
+    char *preference = NULL;
+
+    if (!override || !override[0])
+        preference = SDL_GetPrefPath("Platinum Resurrection", "Platinum Resurrection");
+    plat_settings_load(preference ? preference : override);
+    SDL_free(preference);
+    if (getenv("PLAT_3D_SCALE"))
+        plat_setting_override(PLAT_SET_SCALE_3D, (int)plat_quality_scale() - 1);
+    if (getenv("PLAT_CAMERA"))
+        plat_setting_override(PLAT_SET_CAMERA, (int)plat_camera_preset());
+    if (getenv("PLAT_FILTER"))
+        plat_setting_override(PLAT_SET_FILTER, !strcmp(getenv("PLAT_FILTER"), "linear"));
+    plat_quality_set((unsigned)plat_setting(PLAT_SET_SCALE_3D) + 1u);
+    plat_camera_set((unsigned)plat_setting(PLAT_SET_CAMERA));
+}
+
 static int initial_save_slot(unsigned *slot)
 {
     const char *value = getenv("PLAT_SAVE_SLOT");
@@ -242,6 +265,7 @@ int main(int argc, char **argv)
     g3d_hw_reset();                /* FIFO, registradores e rasterizador 3D */
     plat_quality_init();           /* escala interna 3D (PLAT_3D_SCALE) */
     plat_camera_init();            /* presets de enquadramento */
+    load_settings();
     plat_camera_apply(plat_ui_single_enabled());
     hle_init();
     plat_native_menu_init(sym_addr("StartMenu_Main"),
@@ -250,6 +274,7 @@ int main(int argc, char **argv)
                           sym_addr("ListMenu_ProcessInput"));
     plat_native_menu_set_item_table(sym_addr("sItemArchiveIDs"));
     plat_native_menu_set_field_entry(sym_addr("HandleInputsEventsAndProcesses"));
+    plat_options_init(sym_addr_any("OptionsMenu_Main"));
     plat_dialog_init(sym_addr("Window_DrawMessageBoxWithScrollCursor"),
                      sym_addr("Window_EraseMessageBox"),
                      sym_addr("Window_Remove"));

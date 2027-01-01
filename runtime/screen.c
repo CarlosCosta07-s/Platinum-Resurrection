@@ -12,6 +12,8 @@
 #include "quality.h"
 #include "prof.h"
 #include "ui.h"
+#include "options.h"
+#include "settings.h"
 #include "save_menu.h"
 
 HostInput host_input;
@@ -190,6 +192,30 @@ static void touch_at(int x, int y)
     }
 }
 
+/* Leva as preferências para a janela (fora do fluxo de eventos). */
+static void apply_video_settings(void)
+{
+    int want_full = plat_setting(PLAT_SET_FULLSCREEN);
+    int want_linear = plat_setting(PLAT_SET_FILTER);
+
+    if (want_full != fullscreen) {
+        fullscreen = want_full;
+        SDL_SetWindowFullscreen(win, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    }
+    if (want_linear != linear_filter) {
+        linear_filter = want_linear;
+        apply_texture_filter();
+        update_title();
+    }
+}
+
+static int turbo_latched;
+
+static void turbo_press(void)
+{
+    if (plat_setting(PLAT_SET_TURBO_MODE)) turbo_latched = !turbo_latched;
+}
+
 static void controller_keys(uint16_t *mask)
 {
     Sint16 lx, ly;
@@ -295,16 +321,28 @@ static void events(void)
                 find_controller();
             }
             break;
+        case SDL_CONTROLLERBUTTONDOWN:
+            if (e.cbutton.button == SDL_CONTROLLER_BUTTON_LEFTSTICK &&
+                plat_ui_single_enabled())
+                plat_options_toggle();
+            else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_RIGHTSTICK)
+                turbo_press();
+            break;
         case SDL_KEYDOWN:
+            if (e.key.keysym.scancode == SDL_SCANCODE_F1 && !e.key.repeat &&
+                plat_ui_single_enabled())
+                plat_options_toggle();
+            if (e.key.keysym.scancode == SDL_SCANCODE_TAB && !e.key.repeat)
+                turbo_press();
             if (e.key.keysym.scancode == SDL_SCANCODE_F7 && !e.key.repeat) {
-                plat_quality_cycle();
+                plat_setting_step(PLAT_SET_SCALE_3D, 1);
+                plat_quality_set((unsigned)plat_setting(PLAT_SET_SCALE_3D) + 1u);
                 update_title();
             } else if (e.key.keysym.scancode == SDL_SCANCODE_F8 && !e.key.repeat) {
-                linear_filter = !linear_filter;
-                apply_texture_filter();
-                update_title();
+                plat_setting_step(PLAT_SET_FILTER, 1);
             } else if (e.key.keysym.scancode == SDL_SCANCODE_F9 && !e.key.repeat) {
-                plat_camera_cycle();
+                plat_setting_step(PLAT_SET_CAMERA, 1);
+                plat_camera_set((unsigned)plat_setting(PLAT_SET_CAMERA));
                 update_title();
             } else if (e.key.keysym.scancode == SDL_SCANCODE_F10 && !e.key.repeat) {
                 plat_ui_toggle();
@@ -312,12 +350,15 @@ static void events(void)
             } else if (e.key.keysym.scancode == SDL_SCANCODE_C && !e.key.repeat) {
                 touch_shown = !touch_shown;
             } else if (e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) {
-                fullscreen = !fullscreen;
-                SDL_SetWindowFullscreen(win, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+                plat_setting_step(PLAT_SET_FULLSCREEN, 1);
             }
             break;
         case SDL_MOUSEBUTTONDOWN:
             if (e.button.button == SDL_BUTTON_LEFT) {
+                if (plat_options_is_open() && plat_ui_single_enabled()) {
+                    plat_options_click(e.button.x, e.button.y);
+                    break;
+                }
                 mouse_down = 1;
                 touch_at(e.button.x, e.button.y);
             }
@@ -343,7 +384,14 @@ static void events(void)
         }
         controller_keys(&host_input.keys);
         controller_touch();
-        fast = state[SDL_SCANCODE_TAB];
+        if (plat_setting(PLAT_SET_TURBO_MODE)) {
+            fast = turbo_latched;
+        } else {
+            turbo_latched = 0;
+            fast = state[SDL_SCANCODE_TAB] ||
+                   (controller != NULL && SDL_GameControllerGetButton(
+                        controller, SDL_CONTROLLER_BUTTON_RIGHTSTICK));
+        }
     }
 }
 
@@ -352,6 +400,7 @@ void window_frame_ex(const uint8_t *rgba, int width, int height,
 {
     static Uint64 next;
     static unsigned skipped;
+    unsigned multiplier = 1;
     unsigned long long present_start, wait_start;
 
     if (!rgba || width <= 0 || height <= 0 || touch_w <= 0 || touch_h <= 0) return;
@@ -362,29 +411,47 @@ void window_frame_ex(const uint8_t *rgba, int width, int height,
     touch_width = touch_w;
     touch_height = touch_h;
     events();
+    while (plat_setting(PLAT_SET_BACKGROUND) &&
+           !(SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS)) {
+        SDL_Delay(50);
+        events();
+        next = 0;
+    }
+    apply_video_settings();
 
-    if (getenv("PLAT_FPS")) {
+    {
         static Uint64 since;
         static unsigned count;
         Uint64 t = SDL_GetPerformanceCounter(), f = SDL_GetPerformanceFrequency();
         if (!since) since = t;
         count++;
-        if (t - since >= 2 * f) {
-            fprintf(stderr, "%.1f quadros/s (quadro %lu)\n",
-                    count * (double)f / (t - since), hle_frames);
+        if (t - since >= f) {
+            double fps = count * (double)f / (t - since);
+            if (getenv("PLAT_FPS"))
+                fprintf(stderr, "%.1f quadros/s (quadro %lu)\n", fps, hle_frames);
+            if (plat_setting(PLAT_SET_SHOW_FPS)) {
+                char title[64];
+                snprintf(title, sizeof title, "Platinum Resurrection | %.0f fps", fps);
+                SDL_SetWindowTitle(win, title);
+            }
             since = t;
             count = 0;
         }
     }
 
-    if (fast && ++skipped % 6) return;
+    /* Turbo: 2x/3x/4x mostram um quadro a cada n; "sem limite" não espera. */
+    if (fast) {
+        int speed = plat_setting(PLAT_SET_TURBO_SPEED);
+        multiplier = speed >= 3 ? 0u : (unsigned)speed + 2u;
+        if (++skipped % (multiplier ? multiplier : 6u)) return;
+    }
     present_start = eidos_prof_begin();
     SDL_UpdateTexture(tex, NULL, rgba, width * 4);
     SDL_RenderClear(ren);
     SDL_RenderCopy(ren, tex, NULL, NULL);
     SDL_RenderPresent(ren);
     eidos_prof_end(EIDOS_PROF_PRESENT, present_start);
-    if (fast) { next = 0; return; }
+    if (fast && !multiplier) { next = 0; return; }
 
     wait_start = eidos_prof_begin();
     {

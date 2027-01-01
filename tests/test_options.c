@@ -1,0 +1,70 @@
+/* Opções do port: navegação, mouse, gravação e aba do jogo. */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "options.h"
+#include "settings.h"
+
+static uint8_t ram[0x400000];
+uint32_t mem_r32(uint32_t a) { uint32_t v; memcpy(&v, ram + (a - 0x02000000u), 4); return v; }
+uint16_t mem_r16(uint32_t a) { uint16_t v; memcpy(&v, ram + (a - 0x02000000u), 2); return v; }
+void mem_w32(uint32_t a, uint32_t v) { memcpy(ram + (a - 0x02000000u), &v, 4); }
+void mem_w16(uint32_t a, uint16_t v) { memcpy(ram + (a - 0x02000000u), &v, 2); }
+
+static void press(uint16_t key)
+{
+    assert(plat_options_filter(key) == 0u || !plat_options_is_open());
+    plat_options_filter(0);
+}
+
+int main(void)
+{
+    const uint32_t app = 0x02000100u, data = 0x02001000u, entry = 0x021D0000u;
+    const unsigned counts[7] = {3, 2, 2, 2, 3, 20, 0};
+    PlatOptionsView v;
+
+    remove("./settings.cfg");
+    plat_settings_load(".");
+    plat_options_init(entry);
+
+    /* fechada: os botões passam direto */
+    assert(plat_options_filter(0x001u) == 0x001u);
+    plat_options_filter(0);
+
+    plat_options_toggle();
+    assert(plat_options_is_open());
+    press(0x080u);                                  /* baixo: 3D */
+    press(0x010u);                                  /* direita */
+    assert(plat_setting(PLAT_SET_SCALE_3D) == 1);
+    plat_options_click(PLAT_OPT_LEFT_X + 200, PLAT_OPT_ROW_Y + 10);
+    assert(plat_setting(PLAT_SET_FULLSCREEN) == 1);
+    plat_options_click(PLAT_OPT_CLOSE_X + 5, PLAT_OPT_CLOSE_Y + 5);
+    assert(!plat_options_is_open());
+    plat_settings_load(".");                        /* ficou gravado */
+    assert(plat_setting(PLAT_SET_SCALE_3D) == 1);
+
+    /* o botão que fechou não chega ao jogo até ser solto */
+    plat_options_toggle();
+    assert(plat_options_filter(0x002u) == 0u);
+    assert(plat_options_filter(0x002u) == 0u);
+    assert(plat_options_filter(0) == 0u);
+
+    /* aba do jogo, lida e escrita na memória das opções originais */
+    mem_w32(app + 28u, data);
+    mem_w32(data + 4u, 2u);
+    for (unsigned i = 0; i < 7u; i++) mem_w16(data + 92u + i * 84u, (uint16_t)counts[i]);
+    plat_options_observe(entry, app);
+    plat_options_view(&v);
+    assert(v.open && v.tabs[0] == PLAT_TAB_GAME && v.row_count == 6u);
+    assert(!strcmp(v.values[0], "Slow"));
+    press(0x020u);                                  /* esquerda dá a volta */
+    assert(mem_r16(data + 94u) == 2u);
+    press(0x002u);                                  /* B confirma e sai */
+    assert(mem_r32(data + 4u) == 6u);
+    assert((mem_r32(data + 16u) & 3u) == 1u);
+
+    remove("./settings.cfg");
+    puts("port options test: PASS");
+    return 0;
+}

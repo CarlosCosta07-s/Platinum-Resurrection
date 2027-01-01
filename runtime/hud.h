@@ -6,6 +6,7 @@
 #include "native_menu.h"
 #include "title_scene.h"
 #include "dialog.h"
+#include "options.h"
 #include "ui.h"
 
 /*
@@ -23,6 +24,9 @@ void plat_hud_draw_scene(uint8_t *canvas, const PlatScene *scene);
 /* Caixa de mensagem no campo (tela única). */
 void recipe_dialog(const PlatDialog *dialog, const uint8_t *top, unsigned scale);
 void recipe_save_info(const PlatDialog *dialog, const uint8_t *top, unsigned scale);
+
+/* Tela de opções (cobre o quadro inteiro). */
+void recipe_options(const PlatOptionsView *view);
 
 /* Cursor de toque do gamepad, em coordenadas DS. */
 void plat_hud_draw_cursor(uint8_t *canvas, const PlatLayout *layout,

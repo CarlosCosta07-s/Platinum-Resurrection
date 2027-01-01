@@ -19,6 +19,9 @@ void kit_target(uint8_t *canvas);
 #include "camera.h"
 #include "title_scene.h"
 #include "dialog.h"
+#include "options.h"
+#include "settings.h"
+#include "quality.h"
 
 /* ganchos do eidos que não se aplicam aqui */
 long bw_arc_member_size(BwArcFile *arc, u32 member) { (void)arc; (void)member; return -1; }
@@ -140,6 +143,9 @@ void video_frame(unsigned long frame)
     g3d_hw_flush();                 /* o FIFO também avança no modo headless */
     eidos_prof_end(EIDOS_PROF_G3D, phase_start);
 
+    /* as opções valem na hora */
+    plat_quality_set((unsigned)plat_setting(PLAT_SET_SCALE_3D) + 1u);
+    plat_camera_set((unsigned)plat_setting(PLAT_SET_CAMERA));
     if (!shot && !window_active()) goto frame_done;
     if (scale < 1u || scale > MAX_RENDER_SCALE) scale = 1u;
 
@@ -187,6 +193,16 @@ void video_frame(unsigned long frame)
             plat_title_draw(composed);       /* substitui o quadro inteiro */
             layout.bottom_w = 0;
         }
+        {
+            PlatOptionsView options;
+            plat_options_view(&options);
+            if (options.open) {
+                kit_target(composed);
+                recipe_options(&options);
+                layout.bottom_w = 0;
+                cursor = 0;
+            }
+        }
         if (cursor) plat_hud_draw_cursor(composed, &layout, cursor_x, cursor_y);
         eidos_prof_end(EIDOS_PROF_UI, phase_start);
 
@@ -227,6 +243,7 @@ void video_frame(unsigned long frame)
 frame_done:
     plat_native_menu_advance_frame();
     plat_title_advance_frame();
+    plat_options_advance_frame();
     eidos_prof_end(EIDOS_PROF_RENDER, render_start);
     eidos_prof_frame(frame);
     last_frame_end = eidos_prof_begin();
