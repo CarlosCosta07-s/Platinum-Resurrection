@@ -22,6 +22,7 @@ O áudio não executará o ARM7 como uma segunda CPU. O runtime deverá interpre
 - runtime/assets.c: leitura limitada e validada de arquivos NitroFS diretamente da ROM do usuário.
 - runtime/audio_assets.c: inicialização do catálogo data/sound/pl_sound_data.sdat no carregamento da ROM.
 - runtime/audio_sseq.c: validação do cabeçalho SSEQ, descoberta de tracks e decodificação tipada de eventos.
+- runtime/audio_bank.c: leitura SBNK e seleção de regiões de instrumentos PCM, PSG, kits de bateria e key splits.
 - tests/test_audio_data.c e tests/test_audio_sseq.c: testes sintéticos de tabelas SDAT/FAT, SWAR, PCM/ADPCM, cabeçalho SSEQ, tracks e eventos.
 
 **Ainda não há som reproduzido.** O SSEQ é decodificado, mas ainda não existe um player que execute as tracks em tempo real. O contador PXI em runtime/hle.c permanece provisório e responde que as listas terminaram sem executar o driver. O sequenciador SSEQ, o carregamento SBNK, o mixer e a saída SDL2 serão implementados em etapas seguintes.

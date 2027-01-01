@@ -3,7 +3,7 @@
 Port nativo para PC de Pokémon Platinum por **recompilação estática**: o código
 ARM do cartucho é traduzido para C e compilado para o computador.
 
-> **Ainda incompleto: sem áudio reproduzido.** O sistema de áudio já valida SDAT, lê SWAR/SWAV, decodifica PCM8/PCM16/IMA-ADPCM e interpreta cabeçalhos, faixas e eventos SSEQ; sequenciador em tempo real, instrumentos SBNK, driver PXI e saída de áudio ainda estão em desenvolvimento. O armazenamento nativo está ligado às rotinas de save, mas a gravação e a reabertura ainda precisam de validação funcional com uma ROM local. A interface de pausa foi reimaginada como um painel de navegação com área de conteúdo e Save Center integrado; menus simples de escolha usam a mesma identidade. Listas roláveis já têm observação/renderização nativa e a Bolsa recebeu sua primeira interface própria, mantendo a arte animada original da mochila. O painel inferior de descrição ainda usa a apresentação original, e equipe, batalha e outras aplicações continuam em migração. O jogo abre em uma janela e o mapa aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com os personagens. Batalhas ainda não foram testadas.
+> **Ainda incompleto: sem áudio reproduzido.** O sistema de áudio já valida SDAT, lê SWAR/SWAV, decodifica PCM8/PCM16/IMA-ADPCM e interpreta cabeçalhos, faixas e eventos SSEQ; sequenciador em tempo real, driver PXI e saída de áudio ainda estão em desenvolvimento. O armazenamento nativo está ligado às rotinas de save, mas a gravação e a reabertura ainda precisam de validação funcional com uma ROM local. A interface de pausa foi reimaginada como um painel de navegação com área de conteúdo e Save Center integrado; menus simples de escolha usam a mesma identidade. Listas roláveis já têm observação/renderização nativa e a Bolsa recebeu sua primeira interface própria, mantendo a arte animada original da mochila. O painel inferior de descrição ainda usa a apresentação original, e equipe, batalha e outras aplicações continuam em migração. O jogo abre em uma janela e o mapa aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com os personagens. Batalhas ainda não foram testadas.
 
 Projeto de fã, sem vínculo com Nintendo, Game Freak, Creatures ou The Pokémon
 Company. Este repositório não contém ROM, arquivos do jogo nem código gerado a
@@ -20,7 +20,7 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Imagem 2D (compositor do eidos) | pronto |
 | Janela, teclado, mouse e controle (Windows e Linux) | pronto; remapeamento de teclado e gamepad com persistência |
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
-| Áudio | leitores SDAT/SWAR/SWAV, decodificadores PCM8/PCM16/IMA-ADPCM e parser SSEQ; player, SBNK, PXI e saída SDL2 pendentes |
+| Áudio | leitores SDAT/SWAR/SWAV, decodificadores PCM8/PCM16/IMA-ADPCM e parser SSEQ e resolvedor SBNK; player, PXI e saída SDL2 pendentes |
 | Armazenamento nativo | 4 slots manuais + checkpoint automático após gravações bem-sucedidas; restauração do autosave disponível pela API interna |
 | Save Center | 4 slots manuais, autosave restaurável para slot manual, gerenciamento e exclusão confirmada |
 | Menus nativos | painel de pausa, Save Center, diálogos simples e listas roláveis; primeira interface própria da Bolsa; lógica e callbacks preservados |
@@ -177,6 +177,7 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `runtime/audio_data.h`, `runtime/audio_sdat.c`, `runtime/audio_wave.c` leitura SDAT/SWAR/SWAV e decodificação de amostras
 - `runtime/audio_assets.c`, `runtime/audio_assets.h` carregamento dos recursos de áudio da ROM
 - `runtime/audio_sseq.c`, `runtime/audio_sseq.h` leitura de cabeçalho, divisão de tracks e decodificação de eventos SSEQ
+- `runtime/audio_bank.c`, `runtime/audio_bank.h` leitura de instrumentos SBNK e seleção de regiões por nota
 - `runtime/camera.c`, `runtime/quality.c`, `runtime/profiler.c` câmera, escala 3D e medição de fases
 - `runtime/bindings.c`, `runtime/bindings.h` remapeamento persistente dos 12 comandos DS para teclado e gamepad
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos

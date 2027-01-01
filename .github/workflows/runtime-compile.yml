@@ -60,6 +60,13 @@ jobs:
             -o build/test-audio-sseq
           ./build/test-audio-sseq
 
+      - name: Compile and run native SBNK instrument resolver tests
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iruntime \
+            runtime/audio_bank.c tests/test_audio_bank.c \
+            -o build/test-audio-bank
+          ./build/test-audio-bank
+
       - name: Link and run the synthetic 3D hardware test
         run: |
           gcc -std=gnu11 -O2 -ffunction-sections -fdata-sections \
