@@ -162,3 +162,9 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Werror -Iruntime \
             runtime/field_events.c tests/test_field_events.c -o build/test-field-events
           ./build/test-field-events
+
+      - name: Verify original map transition lifecycle
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -Iruntime \
+            runtime/map_flow.c tests/test_map_flow.c -o build/test-map-flow
+          ./build/test-map-flow
