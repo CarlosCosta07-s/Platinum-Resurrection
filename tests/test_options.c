@@ -2,9 +2,11 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <SDL.h>
 
 #include "options.h"
 #include "settings.h"
+#include "bindings.h"
 
 static uint8_t ram[0x400000];
 uint32_t mem_r32(uint32_t a) { uint32_t v; memcpy(&v, ram + (a - 0x02000000u), 4); return v; }
@@ -25,7 +27,9 @@ int main(void)
     PlatOptionsView v;
 
     remove("./settings.cfg");
+    remove("./controls.cfg");
     plat_settings_load(".");
+    plat_bindings_load(".");
     plat_options_init(entry);
 
     /* fechada: os botões passam direto */
@@ -64,7 +68,35 @@ int main(void)
     assert(mem_r32(data + 4u) == 6u);
     assert((mem_r32(data + 16u) & 3u) == 1u);
 
+    /* A aba Controls agora permite remapear teclado e gamepad. */
+    plat_options_toggle();
+    press(0x100u);                                /* Controls */
+    press(0x100u);                                /* Video -> Comfort -> Controls */
+    plat_options_view(&v);
+    assert(v.open && v.tabs[v.tab] == PLAT_TAB_CONTROLS);
+    assert(v.row_count == PLAT_OPT_CONTROL_ROWS);
+    assert(!strcmp(v.control_keyboard[0], "X"));
+    assert(!strcmp(v.control_gamepad[0], "A"));
+
+    press(0x080u);                                /* seleciona Back / Run */
+    press(0x001u);                                /* iniciar captura de teclado */
+    assert(plat_options_capture_active());
+    assert(!plat_options_capture_keyboard(SDL_SCANCODE_F1));
+    assert(plat_options_capture_active());
+    assert(plat_options_capture_keyboard(SDL_SCANCODE_E));
+    assert(!plat_options_capture_active());
+    assert(plat_bindings_keyboard(1, 0) == SDL_SCANCODE_E);
+
+    press(0x010u);                                /* selecionar coluna gamepad */
+    press(0x001u);                                /* iniciar captura */
+    assert(plat_options_capture_active());
+    assert(plat_options_capture_gamepad(SDL_CONTROLLER_BUTTON_X));
+    assert(plat_bindings_gamepad(1) == SDL_CONTROLLER_BUTTON_X);
+    assert(plat_bindings_gamepad(10) == SDL_CONTROLLER_BUTTON_B);
+    press(0x002u);                                /* fecha opções */
+
     remove("./settings.cfg");
+    remove("./controls.cfg");
     puts("port options test: PASS");
     return 0;
 }
