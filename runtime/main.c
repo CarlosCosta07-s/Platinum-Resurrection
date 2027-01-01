@@ -21,6 +21,7 @@
 #include "dialog.h"
 #include "options.h"
 #include "settings.h"
+#include "bindings.h"
 
 #define TRACE 16
 
@@ -185,6 +186,7 @@ static void load_settings(void)
     if (!override || !override[0])
         preference = SDL_GetPrefPath("Platinum Resurrection", "Platinum Resurrection");
     plat_settings_load(preference ? preference : override);
+    plat_bindings_load(preference ? preference : override);
     SDL_free(preference);
     if (getenv("PLAT_3D_SCALE"))
         plat_setting_override(PLAT_SET_SCALE_3D, (int)plat_quality_scale() - 1);
