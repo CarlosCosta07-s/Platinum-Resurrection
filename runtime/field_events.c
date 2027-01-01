@@ -134,7 +134,7 @@ static void observe_field_loop(uint32_t field_system, unsigned long frame)
     }
 
     function = mem_r32(task + FIELD_TASK_FUNCTION_OFFSET);
-    if (tracker.script_task && function != tracker.script_task) {
+    if (tracker.script_task && (function & ~1u) != (tracker.script_task & ~1u)) {
         finish_active(frame);
         tracker.pending_valid = 0;
         return;

@@ -69,7 +69,7 @@ static void mem_w32(uint32_t address, uint32_t value)
 static void make_script_task(uint32_t task, uint32_t manager, uint16_t id,
                              uint8_t script_state, uint8_t contexts)
 {
-    mem_w32(task + 0x04u, SCRIPT_TASK);
+    mem_w32(task + 0x04u, SCRIPT_TASK | 1u); /* ponteiro de função Thumb */
     mem_w32(task + 0x0Cu, manager);
     mem_w32(manager, SCRIPT_MAGIC);
     mem_w8(manager + 0x04u, script_state);
