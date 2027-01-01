@@ -41,11 +41,18 @@ static const int DEFAULT_BUTTONS[PLAT_BINDING_ACTION_COUNT] = {
 static int keys[PLAT_BINDING_ACTION_COUNT][2];
 static int buttons[PLAT_BINDING_ACTION_COUNT];
 static char config_path[1024];
+static int ready;
 
 static void defaults(void)
 {
     memcpy(keys, DEFAULT_KEYS, sizeof keys);
     memcpy(buttons, DEFAULT_BUTTONS, sizeof buttons);
+    ready = 1;
+}
+
+static void ensure_ready(void)
+{
+    if (!ready) defaults();
 }
 
 const char *plat_bindings_action_name(unsigned action)
@@ -143,9 +150,13 @@ static void save(void)
     for (unsigned i = 0; i < PLAT_BINDING_ACTION_COUNT; i++)
         fprintf(file, "gamepad_%u=%d\n", i, buttons[i]);
 
-    if (fflush(file) != 0 || fclose(file) != 0) {
-        remove(temporary);
-        return;
+    {
+        int okay = fflush(file) == 0;
+        if (fclose(file) != 0) okay = 0;
+        if (!okay) {
+            remove(temporary);
+            return;
+        }
     }
 #ifdef _WIN32
     /* rename() no Windows não substitui um destino existente. */
@@ -216,12 +227,14 @@ void plat_bindings_load(const char *directory)
 
 int plat_bindings_keyboard(unsigned action, unsigned slot)
 {
+    ensure_ready();
     if (action >= PLAT_BINDING_ACTION_COUNT || slot > 1u) return UNKNOWN_KEY;
     return keys[action][slot];
 }
 
 int plat_bindings_gamepad(unsigned action)
 {
+    ensure_ready();
     return action < PLAT_BINDING_ACTION_COUNT ? buttons[action] : NO_BUTTON;
 }
 
@@ -229,6 +242,7 @@ void plat_bindings_keyboard_label(unsigned action, char *out, size_t size)
 {
     const char *first, *second;
     if (!out || size == 0) return;
+    ensure_ready();
     if (action >= PLAT_BINDING_ACTION_COUNT) {
         snprintf(out, size, "Unbound");
         return;
@@ -253,6 +267,7 @@ void plat_bindings_gamepad_label(unsigned action, char *out, size_t size)
     };
     int button;
     if (!out || size == 0) return;
+    ensure_ready();
     button = plat_bindings_gamepad(action);
     if (button < 0 || button >= (int)(sizeof names / sizeof names[0]))
         snprintf(out, size, "Unbound");
@@ -264,6 +279,7 @@ int plat_bindings_set_keyboard(unsigned action, int scancode)
 {
     int previous;
 
+    ensure_ready();
     if (action >= PLAT_BINDING_ACTION_COUNT || !valid_key(scancode)) return 0;
     if (keys[action][0] == scancode) return 1;
     if (keys[action][1] == scancode) {
@@ -293,6 +309,7 @@ int plat_bindings_set_gamepad(unsigned action, int button)
 {
     int previous;
 
+    ensure_ready();
     if (action >= PLAT_BINDING_ACTION_COUNT || !valid_button(button)) return 0;
     if (buttons[action] == button) return 1;
     previous = buttons[action];
