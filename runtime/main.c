@@ -14,6 +14,7 @@
 #include "save_store.h"
 #include "save_compat.h"
 #include "prof.h"
+#include "assets.h"
 #include "native_menu.h"
 
 #define TRACE 16
@@ -82,16 +83,24 @@ static void fail(int headless, const char *message)
 }
 
 /* ROM: argumento (ou arraste sobre o programa), PLAT_ROM ou platinum.nds ao lado */
+/* A mesma ROM fornece o código em RAM e a arte original da interface. */
+static int load_rom(const char *path)
+{
+    if (!rom_load(path)) return 0;
+    plat_assets_open(path);
+    return 1;
+}
+
 static int find_rom(const char *arg)
 {
     const char *env = getenv("PLAT_ROM");
-    if (arg) return rom_load(arg);
-    if (env) return rom_load(env);
-    if (rom_load("platinum.nds")) return 1;
+    if (arg) return load_rom(arg);
+    if (env) return load_rom(env);
+    if (load_rom("platinum.nds")) return 1;
     char *base = SDL_GetBasePath(), path[2048];
     snprintf(path, sizeof path, "%splatinum.nds", base ? base : "");
     SDL_free(base);
-    return rom_load(path);
+    return load_rom(path);
 }
 
 static unsigned profiler_interval(void)
@@ -227,6 +236,7 @@ int main(int argc, char **argv)
                           sym_addr("Menu_ProcessInput"),
                           sym_addr("Menu_ProcessInputWithSound"),
                           sym_addr("ListMenu_ProcessInput"));
+    plat_native_menu_set_item_table(sym_addr("sItemArchiveIDs"));
     plat_native_menu_set_field_entry(sym_addr("HandleInputsEventsAndProcesses"));
     if (!sym_addr("StartMenu_Main"))
         fprintf(stderr, "[ui] símbolo StartMenu_Main ausente; substituição do menu de pausa desativada.\n");

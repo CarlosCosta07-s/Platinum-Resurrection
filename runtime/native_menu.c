@@ -140,6 +140,7 @@ static uint64_t standard_last_seen_frame;
 static ListMenuVisual list_menu;
 static uint64_t list_menu_last_seen_frame;
 static uint32_t field_entry;
+static uint32_t item_table;
 static uint64_t field_last_seen_frame;
 static int field_seen, field_child;
 
@@ -274,7 +275,8 @@ static void observe_list_menu(uint32_t address)
     y_offset = mem_r8(address + LIST_MENU_Y_OFFSET) & 0x0Fu;
     line_settings = mem_r16(address + LIST_MENU_LINE_SETTINGS_OFFSET);
     row_height = (height * 8u - y_offset) / max_display;
-    if (row_height < 7u || row_height > 32u) goto invalid;
+    if (row_height > 32u) row_height = 16u;   /* lista menor que a janela */
+    if (row_height < 7u) goto invalid;
 
     next.count = count;
     next.max_display = max_display;
@@ -447,6 +449,11 @@ invalid:
     memset(&standard_menu, 0, sizeof standard_menu);
 }
 
+void plat_native_menu_set_item_table(uint32_t table)
+{
+    item_table = table;
+}
+
 void plat_native_menu_set_field_entry(uint32_t field_process_entry)
 {
     field_entry = field_process_entry;
@@ -514,6 +521,12 @@ void plat_native_menu_view(PlatView *view)
             view->has_item[i] = m->has_item[i];
             view->item_ids[i] = m->item_ids[i];
             view->quantities[i] = m->quantities[i];
+            if (m->has_item[i] && m->item_ids[i] < 468u &&
+                ram_range(item_table + m->item_ids[i] * 8u, 8u)) {
+                uint32_t entry = item_table + m->item_ids[i] * 8u;
+                view->icon_member[i] = mem_r16(entry + 2u);
+                view->palette_member[i] = mem_r16(entry + 4u);
+            }
         }
         view->pocket = m->pocket_type;
         view->pocket_count = m->accessible_pocket_count;

@@ -34,7 +34,7 @@ jobs:
               $(pkg-config --cflags sdl2) \
               -c "$src" -o "$obj"
           }
-          for src in runtime/*.c third_party/eidos/engine/g2d/*.c; do
+          for src in runtime/*.c runtime/hud/*.c third_party/eidos/engine/g2d/*.c; do
             compile_one "$src"
           done
           for src in \

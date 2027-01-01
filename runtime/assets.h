@@ -1,0 +1,21 @@
+#ifndef PLAT_ASSETS_H
+#define PLAT_ASSETS_H
+
+#include <stdint.h>
+
+/*
+ * Arte original lida da ROM do jogador em tempo de execução. Nada é gravado
+ * em disco nem distribuído com o projeto.
+ */
+#define PLAT_ICON_SIZE 32
+typedef struct { uint8_t rgba[PLAT_ICON_SIZE * PLAT_ICON_SIZE * 4]; } PlatIcon;
+
+int plat_assets_open(const char *rom_path);
+
+/* icon_member/palette_member: índices em itemtool/itemdata/item_icon.narc. */
+const PlatIcon *plat_assets_item_icon(unsigned icon_member, unsigned palette_member);
+
+/* Ícone do menu de pausa; option é o id original (0 = Pokédex ... 8). */
+const PlatIcon *plat_assets_menu_icon(unsigned option, int colored);
+
+#endif

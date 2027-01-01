@@ -83,11 +83,11 @@ def main():
         jobs.append([cc, "-std=gnu11", "-O1", "-Iruntime", "-c", f"generated/{name}", "-o", obj])
     g3d = EIDOS / "engine" / "g3d"
     g3d_sources = [g3d / name for name in ("gx.c", "hw3d.c", "light.c", "mtx.c", "raster.c", "texture.c")]
-    sources = sorted((ROOT / "runtime").glob("*.c")) + sorted((EIDOS / "engine" / "g2d").glob("*.c")) + g3d_sources
+    sources = sorted((ROOT / "runtime").glob("*.c")) + sorted((ROOT / "runtime" / "hud").glob("*.c")) + sorted((EIDOS / "engine" / "g2d").glob("*.c")) + g3d_sources
     for src in sources:
         obj = out / "rt" / (src.parent.name + "_" + src.stem + ".o")
         rt.append(obj)
-        warn = ["-Wall", "-Wextra"] if src.parent.name == "runtime" else ["-ffunction-sections"]
+        warn = ["-Wall", "-Wextra"] if "runtime" in src.parts else ["-ffunction-sections"]
         jobs.append([cc, "-std=gnu11", "-O2", *warn, *inc, *cflags, "-c", src, "-o", obj])
 
     print(f"compilando {len(jobs)} arquivos (leva alguns minutos)...", flush=True)

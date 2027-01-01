@@ -53,11 +53,16 @@ typedef struct {
     uint8_t has_item[PLAT_VIEW_ROWS];
     uint16_t item_ids[PLAT_VIEW_ROWS];
     uint16_t quantities[PLAT_VIEW_ROWS];
+    uint16_t icon_member[PLAT_VIEW_ROWS];    /* arte do item na ROM; 0 = sem */
+    uint16_t palette_member[PLAT_VIEW_ROWS];
     uint8_t options[PLAT_VIEW_ROWS];     /* ids do menu de pausa */
     unsigned pocket, pocket_count;       /* Bolsa */
     uint8_t pockets[8];
 } PlatView;
 void plat_native_menu_view(PlatView *view);
+
+/* sItemArchiveIDs: {dados, ícone, paleta, gen3} por item. */
+void plat_native_menu_set_item_table(uint32_t table);
 
 /* Campo (mundo livre, sem outra aplicação aberta por cima). */
 void plat_native_menu_set_field_entry(uint32_t field_process_entry);
