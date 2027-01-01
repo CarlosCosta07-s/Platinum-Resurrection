@@ -62,6 +62,14 @@ VIDEO_ROWS[] = {
      {"Hold", "Toggle"}},
     {PLAT_SET_BACKGROUND, "Window Unfocused", "Pause the game when you switch to another window.",
      {"Keep playing", "Pause"}},
+    {PLAT_SET_AUTO_RUN, "Auto Run", "Hold the run button automatically while moving freely in the field.",
+     {"Off", "On"}},
+    {PLAT_SET_STICK_DEADZONE, "Move Stick Deadzone", "Higher values ignore more accidental movement near the stick center.",
+     {"Low", "Medium", "High", "Very high"}},
+    {PLAT_SET_CURSOR_DEADZONE, "Touch Stick Deadzone", "Adjust how far the right stick must move before the touch cursor responds.",
+     {"Low", "Medium", "High", "Very high"}},
+    {PLAT_SET_CURSOR_SPEED, "Touch Cursor Speed", "Adjust how quickly the right stick moves the touch cursor.",
+     {"Slow", "Normal", "Fast", "Very fast"}},
 };
 
 static uint32_t game_entry, game_data;
