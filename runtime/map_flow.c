@@ -122,7 +122,7 @@ static void trace_complete(unsigned long frame)
 {
     if (!tracker.trace_enabled) return;
 
-    printf("[map-flow] frame=%lu complete kind=%s from=%d to=%d warp=%d x=%d z=%d duration=%lu\\n",
+    printf("[map-flow] frame=%lu complete kind=%s from=%d to=%d warp=%d x=%d z=%d duration=%lu\n",
            frame, flow_kind_name(tracker.state.last_kind),
            tracker.state.from.map_header_id, tracker.state.to.map_header_id,
            tracker.state.to.warp_id, tracker.state.to.x, tracker.state.to.z,

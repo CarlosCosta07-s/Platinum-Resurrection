@@ -96,6 +96,7 @@ int main(void)
     assert(state.destination_request_count == 1u);
     plat_map_flow_get_state(&state);
     assert(state.phase == PLAT_MAP_FLOW_STOPPING);
+    assert(plat_map_flow_is_transitioning());
     assert(state.from.map_header_id == 100);
     assert(state.to.map_header_id == 200);
     assert(state.destination_requested);
@@ -112,6 +113,7 @@ int main(void)
     plat_map_flow_observe(START_MAP, FIELD_TASK, 0u, 20ul);
     plat_map_flow_get_state(&state);
     assert(state.phase == PLAT_MAP_FLOW_STARTING);
+    assert(plat_map_flow_is_transitioning());
     assert(state.start_map_count == 1u);
 
     /* Sem processo pai, ainda não considera a transição concluída. */
@@ -131,6 +133,7 @@ int main(void)
     assert(state.from.map_header_id == 100 && state.to.map_header_id == 200);
     assert(state.to.warp_id == 3 && state.to.x == 14 && state.to.z == 22);
     assert(state.completed_count == 1u);
+    assert(!plat_map_flow_is_transitioning());
     assert(state.last_duration_frames == 12ul);
 
     /* Retorno ao mesmo local (por exemplo, de uma aplicação/batalha) não é

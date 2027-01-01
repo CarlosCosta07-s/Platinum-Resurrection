@@ -10,6 +10,7 @@
  */
 void plat_interaction_buffer_reset(void);
 uint16_t plat_interaction_buffer_apply(uint16_t held_keys, int enabled,
-                                       int field_active, unsigned long frame);
+                                       int field_active, int map_transitioning,
+                                       unsigned long frame);
 
 #endif
