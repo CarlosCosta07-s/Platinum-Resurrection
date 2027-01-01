@@ -199,7 +199,7 @@ static void trace_start(unsigned long frame)
 {
     if (!tracker.trace_enabled) return;
 
-    printf("[field-event] frame=%lu start script=%u operation=%s object=%s trigger=%s kind=%s flags=%04X pressed=%04X held=%04X task=%08X manager=%08X\\n",
+    printf("[field-event] frame=%lu start script=%u operation=%s object=%s trigger=%s kind=%s flags=%04X pressed=%04X held=%04X task=%08X manager=%08X\n",
            frame, (unsigned)tracker.state.script_id,
            operation_name(tracker.state.operation),
            tracker.state.object_bound ? "map-object" : "none",
@@ -260,7 +260,7 @@ static void observe_script_call(uint32_t pc, uint32_t r0, uint32_t r1,
     tracker.candidate_field_system = 0;
 
     if (tracker.trace_enabled) {
-        printf("[field-event] frame=%lu queued script=%u operation=%s object=%s trigger=%s kind=%s flags=%04X pressed=%04X held=%04X owner=%08X\\n",
+        printf("[field-event] frame=%lu queued script=%u operation=%s object=%s trigger=%s kind=%s flags=%04X pressed=%04X held=%04X owner=%08X\n",
                frame, (unsigned)tracker.pending_script_id,
                operation_name(operation), r2 ? "map-object" : "none",
                trigger_name(tracker.pending_trigger), kind_name(tracker.pending_kind),
