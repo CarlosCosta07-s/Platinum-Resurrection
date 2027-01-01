@@ -18,7 +18,7 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Teste contra CPU emulada | instruções e funções do jogo sem diferenças |
 | Boot: threads, VBlank, arquivos, overlays | pronto |
 | Imagem 2D (compositor do eidos) | pronto |
-| Janela, teclado, mouse e controle (Windows e Linux) | pronto |
+| Janela, teclado, mouse e controle (Windows e Linux) | pronto; remapeamento de teclado e gamepad com persistência |
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
 | Som | falta |
 | Armazenamento nativo | 4 slots manuais + autosave independente; leitura/gravação ligada às rotinas de save do jogo |
@@ -34,7 +34,7 @@ Segue a ideia do modo de uma tela do [eidos](https://github.com/Project-Holon/ei
 - **Fora do campo** e em telas ainda não redesenhadas, as duas telas ficam lado a lado, em escala inteira e sem sobreposição.
 - **Toque no gamepad:** o analógico direito move um cursor e o gatilho direito toca.
 - **Já redesenhados:** tela de título, menu principal (cartão Continue com o save), ficha do treinador, caixa de diálogo do campo, quadro de dados do save, menu de pausa e Bolsa (vistos no jogo), menus de escolha e listas.
-- **Opções para PC:** substituem a tela de opções do jogo (abas Game, Video, Comfort e Controls), funcionam com teclado, controle e mouse e abrem também com **F1** ou o clique do analógico esquerdo. As preferências do port ficam em `settings.cfg`, na pasta dos saves.
+- **Opções para PC:** substituem a tela de opções do jogo (abas Game, Video, Comfort e Controls), funcionam com teclado, controle e mouse e abrem também com **F1** ou o clique do analógico esquerdo. As preferências gerais ficam em `settings.cfg`; os vínculos de teclado e gamepad ficam separados em `controls.cfg`, na mesma pasta de dados. Na aba Controls, selecione uma ação, escolha a coluna de teclado ou gamepad e pressione **A** para capturar o novo vínculo; **Esc** cancela a captura. As atribuições duplicadas são trocadas automaticamente, e os atalhos globais são reservados.
 - **Turbo:** **Tab** ou o clique do analógico direito (2x, 3x, 4x ou sem limite).
 - **Arte original:** os ícones do menu e dos itens são lidos da sua ROM em tempo de execução (`runtime/assets.c`); nenhum é gravado no projeto.
 - **Organização:** como no eidos, cada tela é uma "receita" em `runtime/hud/`, sobre um kit comum (`kit.c`).
@@ -174,8 +174,9 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `runtime/save_compat.c`, `runtime/save_compat.h` ponte para as rotinas de save do jogo, sem emular o chip Flash do DS
 - `runtime/native_menu.c`, `runtime/native_menu.h` painel de pausa reimaginado, Save Center contextual, menus simples/listas e primeira camada visual da Bolsa
 - `runtime/camera.c`, `runtime/quality.c`, `runtime/profiler.c` câmera, escala 3D e medição de fases
+- `runtime/bindings.c`, `runtime/bindings.h` remapeamento persistente dos 12 comandos DS para teclado e gamepad
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos
-- `tests/` comparação com Unicorn, teste sintético do 3D e testes do compositor/câmera
+- `tests/` comparação com Unicorn, teste sintético do 3D, compositor/câmera, opções e remapeamento de controles
 - `tools/check_3d_assets.py` valida os modelos/texturas da ROM local
 - `docs/plano.md` próximos passos
 
