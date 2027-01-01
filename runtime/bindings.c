@@ -191,7 +191,9 @@ void plat_bindings_load(const char *directory)
     if (!file) return;
 
     while (fgets(line, sizeof line, file)) {
-        char *equal = strchr(line, '=');
+        char *equal;
+        line[strcspn(line, "\\r\\n")] = '\\0';
+        equal = strchr(line, '=');
         char *end;
         unsigned long index;
         long first, second;
