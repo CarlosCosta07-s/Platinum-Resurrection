@@ -5,6 +5,7 @@
 
 #include "rt.h"
 #include "settings.h"
+#include "bindings.h"
 
 #define KEY_A 0x001u
 #define KEY_B 0x002u
@@ -66,8 +67,20 @@ VIDEO_ROWS[] = {
 static uint32_t game_entry, game_data;
 static uint64_t frame_number, game_seen;
 static int manual_open, game_closing;
-static unsigned tab, row;
+static unsigned tab, row, control_device;
+static int control_capture;
+static char control_status[72];
 static uint16_t previous, swallow;
+
+static void start_capture(unsigned device, unsigned selected_row)
+{
+    if (selected_row >= PLAT_OPT_CONTROL_ROWS) return;
+    row = selected_row;
+    control_device = device ? 1u : 0u;
+    control_capture = 1;
+    snprintf(control_status, sizeof control_status, "%s",
+             control_device ? "Press a gamepad button..." : "Press a keyboard key...");
+}
 
 static int in_ram(uint32_t a, uint32_t size)
 {
@@ -83,6 +96,9 @@ void plat_options_init(uint32_t game_options_main)
     previous = swallow = 0;
     game_seen = 0;
     frame_number = 100;
+    control_device = 0;
+    control_capture = 0;
+    snprintf(control_status, sizeof control_status, "Select a binding to change.");
 }
 
 static uint32_t entry_addr(unsigned i) { return game_data + OM_ENTRIES + i * OM_ENTRY_SIZE; }
@@ -115,6 +131,39 @@ void plat_options_observe(uint32_t pc, uint32_t app_manager)
 
 int plat_options_is_open(void) { return manual_open || game_active(); }
 
+int plat_options_capture_active(void) { return control_capture; }
+
+int plat_options_capture_keyboard(int scancode)
+{
+    if (!control_capture || control_device != 0u) return 0;
+    if (!plat_bindings_set_keyboard(row, scancode)) {
+        snprintf(control_status, sizeof control_status, "Reserved key. Choose another.");
+        return 0;
+    }
+    control_capture = 0;
+    snprintf(control_status, sizeof control_status, "Keyboard binding saved.");
+    return 1;
+}
+
+int plat_options_capture_gamepad(int button)
+{
+    if (!control_capture || control_device != 1u) return 0;
+    if (!plat_bindings_set_gamepad(row, button)) {
+        snprintf(control_status, sizeof control_status, "Unavailable button. Choose another.");
+        return 0;
+    }
+    control_capture = 0;
+    snprintf(control_status, sizeof control_status, "Gamepad binding saved.");
+    return 1;
+}
+
+void plat_options_capture_cancel(void)
+{
+    if (!control_capture) return;
+    control_capture = 0;
+    snprintf(control_status, sizeof control_status, "Binding change cancelled.");
+}
+
 static unsigned tabs(PlatTab out[4])
 {
     unsigned n = 0;
@@ -139,6 +188,7 @@ static unsigned rows_of(PlatTab t)
     if (t == PLAT_TAB_GAME) return GAME_ROWS;
     if (t == PLAT_TAB_VIDEO) return sizeof VIDEO_ROWS / sizeof VIDEO_ROWS[0];
     if (t == PLAT_TAB_COMFORT) return sizeof COMFORT_ROWS / sizeof COMFORT_ROWS[0];
+    if (t == PLAT_TAB_CONTROLS) return PLAT_OPT_CONTROL_ROWS;
     return 0;
 }
 
@@ -159,6 +209,7 @@ static void change(unsigned r, int delta)
 
 static void close_screen(void)
 {
+    control_capture = 0;
     if (game_active()) {
         /* confirma o que está na tela e manda o jogo sair das opções dele */
         uint32_t flags = mem_r32(game_data + OM_FLAGS);
@@ -199,8 +250,18 @@ uint16_t plat_options_filter(uint16_t pressed)
         return (uint16_t)(pressed & ~swallow);
     }
     swallow = pressed;
+    if (control_capture) return 0;
     if (game_closing && !manual_open) return 0;
     n = rows_of(current_tab());
+    if (current_tab() == PLAT_TAB_CONTROLS) {
+        if (edge & KEY_UP) row = (row + n - 1u) % n;
+        else if (edge & KEY_DOWN) row = (row + 1u) % n;
+        else if (edge & KEY_LEFT) control_device = 0;
+        else if (edge & KEY_RIGHT) control_device = 1;
+        else if (edge & KEY_A) start_capture(control_device, row);
+        else if (edge & KEY_B) close_screen();
+        return 0;
+    }
     if (edge & KEY_L) switch_tab(-1);
     else if (edge & KEY_R) switch_tab(1);
     else if (edge & KEY_B) close_screen();
@@ -222,6 +283,21 @@ void plat_options_click(int x, int y)
     unsigned n;
 
     if (!plat_options_is_open() || (game_closing && !manual_open)) return;
+    if (control_capture) return;
+    if (current_tab() == PLAT_TAB_CONTROLS) {
+        for (unsigned i = 0; i < PLAT_OPT_CONTROL_ROWS; i++) {
+            int cy = PLAT_OPT_ROW_Y + 54 + (int)i * 31;
+            if (inside(x, y, 75, cy - 4, 1130, 28)) {
+                row = i;
+                if (inside(x, y, 315, cy - 5, 300, 28))
+                    start_capture(0, i);
+                else if (inside(x, y, 705, cy - 5, 300, 28))
+                    start_capture(1, i);
+                return;
+            }
+        }
+        return;
+    }
     if (inside(x, y, PLAT_OPT_CLOSE_X, PLAT_OPT_CLOSE_Y, PLAT_OPT_CLOSE_W, PLAT_OPT_CLOSE_H)) {
         close_screen();
         return;
@@ -256,6 +332,19 @@ void plat_options_view(PlatOptionsView *v)
     t = v->tabs[v->tab];
     v->row_count = rows_of(t);
     v->row = row < v->row_count ? row : 0;
+    if (t == PLAT_TAB_CONTROLS) {
+        v->control_device = control_device;
+        v->control_capture = control_capture;
+        snprintf(v->control_status, sizeof v->control_status, "%s", control_status);
+        for (unsigned i = 0; i < PLAT_OPT_CONTROL_ROWS; i++) {
+            v->control_labels[i] = plat_bindings_action_name(i);
+            plat_bindings_keyboard_label(i, v->control_keyboard[i],
+                                         sizeof v->control_keyboard[i]);
+            plat_bindings_gamepad_label(i, v->control_gamepad[i],
+                                        sizeof v->control_gamepad[i]);
+        }
+        return;
+    }
     for (unsigned i = 0; i < v->row_count; i++) {
         const char *value;
         if (t == PLAT_TAB_GAME) {
