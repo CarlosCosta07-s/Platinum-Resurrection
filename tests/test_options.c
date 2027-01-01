@@ -81,6 +81,15 @@ int main(void)
     assert(!strcmp(v.control_keyboard[0], "X"));
     assert(!strcmp(v.control_gamepad[0], "A"));
 
+    /* Mouse mantém troca de abas acessível enquanto Controls está aberta. */
+    plat_options_click(PLAT_OPT_TAB_X + 10, PLAT_OPT_TAB_Y + 10);
+    plat_options_view(&v);
+    assert(v.tabs[v.tab] == PLAT_TAB_VIDEO);
+    plat_options_click(PLAT_OPT_TAB_X + 2 * PLAT_OPT_TAB_W + 10,
+                       PLAT_OPT_TAB_Y + 10);
+    plat_options_view(&v);
+    assert(v.tabs[v.tab] == PLAT_TAB_CONTROLS);
+
     press(0x080u);                                /* seleciona Back / Run */
     press(0x001u);                                /* iniciar captura de teclado */
     assert(plat_options_capture_active());
@@ -96,7 +105,8 @@ int main(void)
     assert(plat_options_capture_gamepad(SDL_CONTROLLER_BUTTON_X));
     assert(plat_bindings_gamepad(1) == SDL_CONTROLLER_BUTTON_X);
     assert(plat_bindings_gamepad(10) == SDL_CONTROLLER_BUTTON_B);
-    press(0x002u);                                /* fecha opções */
+    plat_options_click(PLAT_OPT_CLOSE_X + 5, PLAT_OPT_CLOSE_Y + 5);
+    assert(!plat_options_is_open());
 
     /* A aba Comfort oferece corrida automática e ajustes dos dois analógicos. */
     plat_options_toggle();
