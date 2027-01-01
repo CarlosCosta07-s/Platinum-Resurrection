@@ -204,6 +204,36 @@ static void apply_video_settings(void)
 
 static int turbo_latched;
 
+static int configured_left_deadzone(void)
+{
+    static const int values[] = {6000, 10000, 16000, 22000};
+    int selected = plat_setting(PLAT_SET_STICK_DEADZONE);
+
+    if (selected < 0 || selected >= (int)(sizeof values / sizeof values[0]))
+        selected = 2;
+    return values[selected];
+}
+
+static int configured_cursor_deadzone(void)
+{
+    static const int values[] = {4000, 8000, 12000, 16000};
+    int selected = plat_setting(PLAT_SET_CURSOR_DEADZONE);
+
+    if (selected < 0 || selected >= (int)(sizeof values / sizeof values[0]))
+        selected = 1;
+    return values[selected];
+}
+
+static int configured_cursor_divisor(void)
+{
+    static const int divisors[] = {64, 40, 28, 20};
+    int selected = plat_setting(PLAT_SET_CURSOR_SPEED);
+
+    if (selected < 0 || selected >= (int)(sizeof divisors / sizeof divisors[0]))
+        selected = 1;
+    return divisors[selected];
+}
+
 static void turbo_press(void)
 {
     if (plat_setting(PLAT_SET_TURBO_MODE)) turbo_latched = !turbo_latched;
@@ -229,10 +259,13 @@ static void controller_keys(uint16_t *mask)
     /* Analógico esquerdo também movimenta o personagem. */
     lx = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX);
     ly = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY);
-    if (lx > 16000) *mask |= 1u << 4;
-    if (lx < -16000) *mask |= 1u << 5;
-    if (ly < -16000) *mask |= 1u << 6;
-    if (ly > 16000) *mask |= 1u << 7;
+    {
+        int deadzone = configured_left_deadzone();
+        if (lx > deadzone) *mask |= 1u << 4;
+        if (lx < -deadzone) *mask |= 1u << 5;
+        if (ly < -deadzone) *mask |= 1u << 6;
+        if (ly > deadzone) *mask |= 1u << 7;
+    }
 }
 
 int window_touch_shown(void) { return touch_shown; }
@@ -248,7 +281,8 @@ int window_touch_cursor(unsigned *x, unsigned *y)
 static int stick(SDL_GameControllerAxis axis)
 {
     int v = SDL_GameControllerGetAxis(controller, axis);
-    return v > 8000 || v < -8000 ? v : 0;
+    int deadzone = configured_cursor_deadzone();
+    return v > deadzone || v < -deadzone ? v : 0;
 }
 
 static void controller_touch(void)
@@ -266,8 +300,9 @@ static void controller_touch(void)
     trigger_left_down = left;
 
     if (rx || ry) {
-        cursor_x += rx / 40;        /* cerca de 3 pixels DS por quadro */
-        cursor_y += ry / 40;
+        int divisor = configured_cursor_divisor();
+        cursor_x += rx / divisor;
+        cursor_y += ry / divisor;
         if (cursor_x < 0) cursor_x = 0;
         if (cursor_y < 0) cursor_y = 0;
         if (cursor_x > 255 * 256) cursor_x = 255 * 256;
