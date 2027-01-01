@@ -8,6 +8,7 @@
 #include "host.h"
 #include "save_compat.h"
 #include "options.h"
+#include "card.h"
 #include "hw3d.h"
 
 unsigned long hle_frames;
@@ -269,7 +270,7 @@ static void keys_update(unsigned long frame)
         if (!strcmp(button, "F1") && frame == at) plat_options_toggle();
     }
     /* a tela de opções do port segura os botões enquanto está aberta */
-    pressed = plat_options_filter(pressed);
+    pressed = plat_card_filter(plat_options_filter(pressed));
     if (plat_options_is_open()) touching = 0;
     keys &= (uint16_t)~(pressed & 0x03FF);
     /* X e Y passam pelo ARM7, numa palavra da memória compartilhada */

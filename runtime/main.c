@@ -17,6 +17,7 @@
 #include "assets.h"
 #include "native_menu.h"
 #include "title_scene.h"
+#include "card.h"
 #include "dialog.h"
 #include "options.h"
 #include "settings.h"
@@ -61,6 +62,7 @@ static int intercept(Cpu *s)
     plat_title_observe(s->pc, s->r[0]);
     plat_dialog_observe(s->pc, s->r[0]);
     plat_options_observe(s->pc, s->r[0]);
+    plat_card_observe(s->pc, s->r[0]);
     if (tracing) {
         const char *name = sym_name(s->pc);
         if (name) {
@@ -274,6 +276,7 @@ int main(int argc, char **argv)
                           sym_addr("ListMenu_ProcessInput"));
     plat_native_menu_set_item_table(sym_addr("sItemArchiveIDs"));
     plat_native_menu_set_field_entry(sym_addr("HandleInputsEventsAndProcesses"));
+    plat_card_init(sym_addr_any("TrainerCaseApp_Main"));
     plat_options_init(sym_addr_any("OptionsMenu_Main"));
     plat_dialog_init(sym_addr("Window_DrawMessageBoxWithScrollCursor"),
                      sym_addr("Window_EraseMessageBox"),

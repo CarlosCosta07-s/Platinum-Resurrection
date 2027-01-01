@@ -19,6 +19,7 @@ void kit_target(uint8_t *canvas);
 #include "camera.h"
 #include "title_scene.h"
 #include "dialog.h"
+#include "card.h"
 #include "options.h"
 #include "settings.h"
 #include "quality.h"
@@ -193,6 +194,16 @@ void video_frame(unsigned long frame)
             plat_title_draw(composed);       /* substitui o quadro inteiro */
             layout.bottom_w = 0;
         }
+        /* com a tela de toque aberta (C) fica a ficha original, para polir */
+        if (!show_touch) {
+            static PlatCard card;
+            plat_card_view(&card, top, bottom, scale);
+            if (card.show) {
+                kit_target(composed);
+                recipe_card(&card);
+                layout.bottom_w = 0;
+            }
+        }
         {
             PlatOptionsView options;
             plat_options_view(&options);
@@ -244,6 +255,7 @@ frame_done:
     plat_native_menu_advance_frame();
     plat_title_advance_frame();
     plat_options_advance_frame();
+    plat_card_advance_frame();
     eidos_prof_end(EIDOS_PROF_RENDER, render_start);
     eidos_prof_frame(frame);
     last_frame_end = eidos_prof_begin();

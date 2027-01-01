@@ -7,6 +7,7 @@
 #include "title_scene.h"
 #include "dialog.h"
 #include "options.h"
+#include "card.h"
 #include "ui.h"
 
 /*
@@ -27,6 +28,9 @@ void recipe_save_info(const PlatDialog *dialog, const uint8_t *top, unsigned sca
 
 /* Tela de opções (cobre o quadro inteiro). */
 void recipe_options(const PlatOptionsView *view);
+
+/* Ficha do treinador (cobre o quadro inteiro). */
+void recipe_card(const PlatCard *card);
 
 /* Cursor de toque do gamepad, em coordenadas DS. */
 void plat_hud_draw_cursor(uint8_t *canvas, const PlatLayout *layout,
