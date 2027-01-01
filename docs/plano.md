@@ -18,9 +18,14 @@ A aba **Controls** das opções do port agora oferece remapeamento de teclado e 
 - Quando um vínculo já pertence a outra ação, os dois são trocados para evitar comandos duplicados.
 - Atalhos globais como Esc, Tab, C, F1 e F7–F11 são reservados e não podem ser atribuídos como botões de jogo.
 - A configuração é armazenada em `controls.cfg`, separada de `settings.cfg`, na pasta de preferências do aplicativo. Isso mantém as opções gráficas e o armazenamento de saves independentes.
-- O teste `tests/test_bindings.c` cobre padrões, trocas, rejeição de teclas reservadas, rótulos e persistência; `tests/test_options.c` cobre o fluxo de captura pela tela de opções.
+- O teste `tests/test_bindings.c` cobre padrões, trocas, rejeição de teclas reservadas, rótulos e persistência; `tests/test_options.c` cobre captura, navegação por mouse e preferências da aba Comfort.
+- **Auto Run:** quando ativado, injeta o botão B apenas enquanto uma direção está pressionada no campo livre. Menus, diálogos, opções e ficha do treinador suspendem a injeção; a opção vem desligada por padrão.
+- **Move Stick Deadzone:** quatro níveis; o padrão `Original` mantém o limite anterior de 16000.
+- **Touch Stick Deadzone:** quatro níveis; o padrão `Original` mantém o limite anterior de 8000.
+- **Touch Cursor Speed:** quatro níveis; o padrão `Normal` mantém o divisor anterior de 40. As preferências continuam em `settings.cfg`.
+- `tests/test_autorun.c` verifica a política de corrida em movimento livre e a preservação da entrada em menus, diálogos, ficha e fora do campo.
 
-O mecanismo altera somente a conversão de entrada do host para os bits de botão do DS. Não modifica as rotinas de entrada recompiladas do jogo, os callbacks de menu nem os dados da ROM. Os analógicos e o cursor de toque mantêm seus comportamentos próprios.
+O mecanismo altera somente a conversão de entrada do host para os bits de botão do DS. Não modifica as rotinas de entrada recompiladas do jogo, os callbacks de menu nem os dados da ROM. As zonas mortas são aplicadas no host SDL antes de converter os eixos em botões lógicos do DS.
 
 ## Desempenho, qualidade e câmera
 
