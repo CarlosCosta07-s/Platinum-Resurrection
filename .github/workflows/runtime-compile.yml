@@ -53,6 +53,13 @@ jobs:
             -o build/test-audio-data
           ./build/test-audio-data
 
+      - name: Compile and run native SSEQ decoder tests
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iruntime \
+            runtime/audio_sseq.c tests/test_audio_sseq.c \
+            -o build/test-audio-sseq
+          ./build/test-audio-sseq
+
       - name: Link and run the synthetic 3D hardware test
         run: |
           gcc -std=gnu11 -O2 -ffunction-sections -fdata-sections \

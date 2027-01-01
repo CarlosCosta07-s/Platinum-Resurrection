@@ -21,9 +21,10 @@ O áudio não executará o ARM7 como uma segunda CPU. O runtime deverá interpre
 - runtime/audio_wave.c: leitura SWAR/SWAV, decodificação PCM8, PCM16 e IMA-ADPCM e cálculo do ponto de loop.
 - runtime/assets.c: leitura limitada e validada de arquivos NitroFS diretamente da ROM do usuário.
 - runtime/audio_assets.c: inicialização do catálogo data/sound/pl_sound_data.sdat no carregamento da ROM.
-- tests/test_audio_data.c: testes sintéticos de tabelas SDAT/FAT, SWAR e decodificação de amostras.
+- runtime/audio_sseq.c: validação do cabeçalho SSEQ, descoberta de tracks e decodificação tipada de eventos.
+- tests/test_audio_data.c e tests/test_audio_sseq.c: testes sintéticos de tabelas SDAT/FAT, SWAR, PCM/ADPCM, cabeçalho SSEQ, tracks e eventos.
 
-**Ainda não há som reproduzido.** O contador PXI em runtime/hle.c permanece provisório e responde que as listas terminaram sem executar o driver. O sequenciador SSEQ, o carregamento SBNK, o mixer e a saída SDL2 serão implementados em etapas seguintes.
+**Ainda não há som reproduzido.** O SSEQ é decodificado, mas ainda não existe um player que execute as tracks em tempo real. O contador PXI em runtime/hle.c permanece provisório e responde que as listas terminaram sem executar o driver. O sequenciador SSEQ, o carregamento SBNK, o mixer e a saída SDL2 serão implementados em etapas seguintes.
 
 ## Requisitos de desempenho e robustez
 
@@ -38,7 +39,7 @@ O áudio não executará o ARM7 como uma segunda CPU. O runtime deverá interpre
 ## Próximas etapas
 
 1. Mapear na decompilação pret/pokeplatinum as chamadas NNS_Snd e o formato exato das listas PXI enviadas em canal 7.
-2. Implementar o interpretador SSEQ e o carregador SBNK/SWAR para os bancos usados por cada sequência.
+2. Transformar o decodificador SSEQ em player de tracks com relógio/ticks, loops, chamadas, estado de instrumento e eventos de nota; depois implementar o carregador SBNK/SWAR para os bancos usados por cada sequência.
 3. Implementar os canais de voz e a mistura em ponto fixo, com uma taxa interna estável.
 4. Substituir a simulação de término de PXI por comandos realmente enfileirados e concluídos pelo driver nativo.
 5. Integrar SDL2 Queue Audio, sincronização, pause/resume, volume e diagnóstico de underruns.
