@@ -22,6 +22,7 @@
 #include "options.h"
 #include "settings.h"
 #include "bindings.h"
+#include "field_control.h"
 
 #define TRACE 16
 
@@ -60,6 +61,7 @@ static int intercept(Cpu *s)
 {
     transfers++;
     plat_native_menu_observe(s->pc, s->r[0]);
+    plat_field_control_observe(s->pc, s->r[0], hle_frames);
     plat_title_observe(s->pc, s->r[0]);
     plat_dialog_observe(s->pc, s->r[0]);
     plat_options_observe(s->pc, s->r[0]);
@@ -285,6 +287,7 @@ int main(int argc, char **argv)
                           sym_addr("ListMenu_ProcessInput"));
     plat_native_menu_set_item_table(sym_addr("sItemArchiveIDs"));
     plat_native_menu_set_field_entry(sym_addr("HandleInputsEventsAndProcesses"));
+    plat_field_control_init(sym_addr("HandleInputsEventsAndProcesses"));
     plat_card_init(sym_addr_any("TrainerCaseApp_Main"));
     plat_options_init(sym_addr_any("OptionsMenu_Main"));
     plat_dialog_init(sym_addr("Window_DrawMessageBoxWithScrollCursor"),

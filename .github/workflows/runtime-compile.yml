@@ -144,3 +144,9 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Werror -Iruntime \
             runtime/autorun.c tests/test_autorun.c -o build/test-autorun
           ./build/test-autorun
+
+      - name: Verify original field movement gate for auto-run
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -Iruntime \
+            runtime/field_control.c tests/test_field_control.c -o build/test-field-control
+          ./build/test-field-control

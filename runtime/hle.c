@@ -13,6 +13,7 @@
 #include "native_menu.h"
 #include "settings.h"
 #include "autorun.h"
+#include "field_control.h"
 #include "hw3d.h"
 
 unsigned long hle_frames;
@@ -278,7 +279,7 @@ static void keys_update(unsigned long frame)
     pressed = plat_autorun_apply(
         pressed,
         plat_setting(PLAT_SET_AUTO_RUN),
-        plat_native_menu_field_active(),
+        plat_field_control_can_move(hle_frames),
         plat_native_menu_is_active() || plat_options_is_open(),
         plat_dialog_is_open(),
         plat_card_is_active());
