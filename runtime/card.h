@@ -27,6 +27,7 @@ void plat_card_init(uint32_t trainer_case_main);
 void plat_card_observe(uint32_t pc, uint32_t app_manager);
 /* Na ficha, A não vira o cartão: o verso já aparece na mesma tela. */
 uint16_t plat_card_filter(uint16_t pressed);
+int plat_card_is_active(void);
 /* top/bottom: telas do DS neste quadro, na escala dada. */
 void plat_card_view(PlatCard *view, const uint8_t *top, const uint8_t *bottom,
                     unsigned scale);
