@@ -8,7 +8,18 @@
 - Modo widescreen experimental com câmera 16:9, painel de toque e resolução interna 3D opcional em 2x.
 - Seletor persistente de layout gráfico na aba Video: tela única widescreen ou duas telas clássicas; o atalho F10 usa e salva a mesma preferência.
 - Profiling próprio, opcional por variável de ambiente, para medir fases de jogo, GX, geometria, rasterização, 2D, interface e apresentação.
-- Som e execução do ARM7 continuam pendentes; o armazenamento de save está integrado, mas ainda exige validação funcional com uma ROM local.
+- A infraestrutura inicial de áudio lê SDAT/SWAR/SWAV e decodifica PCM8, PCM16 e IMA-ADPCM; sequenciador SSEQ, instrumentos SBNK, driver PXI, mixer e saída SDL2 ainda pendentes. O ARM7 não é executado; o armazenamento de save ainda exige validação funcional com ROM local.
+
+## Áudio nativo (em andamento)
+
+A arquitetura usa como referência a separação de responsabilidades do Eidos, com implementação própria adaptada ao fluxo de Pokémon Platinum:
+
+- **Recursos:** runtime/audio_sdat.c valida o SDAT e expõe as tabelas SYMB/INFO/FAT, registros SEQ/BANK/WAVARC/PLAYER e arquivos internos sem copiá-los para o repositório.
+- **Amostras:** runtime/audio_wave.c lê SWAR/SWAV e decodifica PCM8, PCM16 e IMA-ADPCM, preservando a posição de loop.
+- **ROM:** runtime/audio_assets.c abre data/sound/pl_sound_data.sdat diretamente da ROM fornecida pelo usuário. Os arquivos e amostras originais não são distribuídos.
+- **Estado real:** ainda não há reprodução audível. O hook PXI em runtime/hle.c continua simulando o término das listas; não deve ser confundido com o driver final.
+
+Próximas partes: interpretar SSEQ; carregar instrumentos e zonas de SBNK/SWAR; implementar players/tracks e os 16 canais de hardware; processar as listas do driver de som via PXI; misturar em blocos fixos e entregar ao SDL2. A renderização em tempo real deverá evitar alocações e bloqueios, manter o estado entre blocos e usar fila limitada para desacoplar o jogo do dispositivo de áudio. O primeiro teste automatizado usa contêineres sintéticos e não substitui a comparação com o áudio original em uma ROM local.
 
 ## Controles configuráveis
 
@@ -65,12 +76,13 @@ A integração usa `g3d_hw_set_scale` e `g2d_hw_render_dsmem_scaled`, que mantê
 
 ## Próximas tarefas técnicas
 
-1. **Perfilamento com cenas reais:** coletar medições em interiores, Twinleaf Town, rotas e transições, comparando 1x/2x, layout DS/widescreen e filtros. O perfil atual mede tempo de CPU por fase; memória e taxa de acerto do cache ainda precisam de instrumentação própria.
-2. **Limites de câmera/mapa:** testar cidades, interiores, rotas, pontes e transições; identificar quando o campo alargado ultrapassa os blocos carregados e projetar uma expansão segura da janela de mapas.
-3. **Qualidade 3D:** comparar capturas com uma referência confiável do mesmo jogo para encontrar diferenças de geometria, transparência, textura, iluminação, sombras, fog e depth buffer.
-4. **Escala adaptativa:** só considerar 3x ou escala dinâmica depois de medir o custo de 2x em máquinas modestas e confirmar que 2D, capturas e toque continuam sincronizados.
-5. **Compatibilidade de PC:** validar redimensionamento, fullscreen, proporções 16:9/16:10/21:9, limites de FPS e controles em Windows e Linux.
-6. **Infraestrutura de jogo:** continuar o trabalho independente de som, save, ARM7 e compatibilidade de cenas.
+1. **Áudio:** implementar sequenciador SSEQ, instrumentos SBNK/SWAR, driver PXI, mixer e saída SDL2; validar músicas, efeitos e sincronização com a execução do jogo.
+2. **Perfilamento com cenas reais:** coletar medições em interiores, Twinleaf Town, rotas e transições, comparando 1x/2x, layout DS/widescreen e filtros. O perfil atual mede tempo de CPU por fase; memória e taxa de acerto do cache ainda precisam de instrumentação própria.
+3. **Limites de câmera/mapa:** testar cidades, interiores, rotas, pontes e transições; identificar quando o campo alargado ultrapassa os blocos carregados e projetar uma expansão segura da janela de mapas.
+4. **Qualidade 3D:** comparar capturas com uma referência confiável do mesmo jogo para encontrar diferenças de geometria, transparência, textura, iluminação, sombras, fog e depth buffer.
+5. **Escala adaptativa:** só considerar 3x ou escala dinâmica depois de medir o custo de 2x em máquinas modestas e confirmar que 2D, capturas e toque continuam sincronizados.
+6. **Compatibilidade de PC:** validar redimensionamento, fullscreen, proporções 16:9/16:10/21:9, limites de FPS e controles em Windows e Linux.
+7. **Infraestrutura de jogo:** continuar o trabalho independente de som, save, ARM7 e compatibilidade de cenas.
 
 A implementação específica dos menus de uma tela e das receitas de cena de Pokémon Platinum permanece uma trilha separada; a prioridade deste plano é renderização, câmera, desempenho, evolução do conforto e estabilidade do port. O remapeamento básico de controles já está implementado; zonas mortas, sensibilidade dos analógicos e remapeamento de atalhos globais continuam fora desta etapa.
 

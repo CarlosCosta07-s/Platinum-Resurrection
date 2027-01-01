@@ -8,6 +8,7 @@
 typedef struct { uint8_t *data; size_t size; } Blob;
 
 static FILE *rom;
+static size_t rom_size;
 static uint32_t fnt_at, fnt_size, fat_at, fat_size;
 
 static uint32_t le16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
@@ -17,7 +18,9 @@ static Blob read_at(uint32_t offset, uint32_t size)
 {
     Blob b = {NULL, 0};
 
-    if (!rom || size == 0u || size > (8u << 20)) return b;
+    if (!rom || size == 0u || size > (8u << 20) ||
+        (size_t)offset > rom_size || (size_t)size > rom_size - (size_t)offset)
+        return b;
     b.data = malloc(size);
     if (!b.data) return b;
     if (fseek(rom, (long)offset, SEEK_SET) || fread(b.data, 1, size, rom) != size) {
@@ -32,12 +35,41 @@ static Blob read_at(uint32_t offset, uint32_t size)
 int plat_assets_open(const char *rom_path)
 {
     uint8_t header[0x50];
+    long file_size;
 
     if (rom) fclose(rom);
+    rom = NULL;
+    rom_size = 0u;
+    fnt_at = fnt_size = fat_at = fat_size = 0u;
+    if (!rom_path) return 0;
+
     rom = fopen(rom_path, "rb");
-    if (!rom || fread(header, 1, sizeof header, rom) != sizeof header) return 0;
-    fnt_at = le32(header + 0x40); fnt_size = le32(header + 0x44);
-    fat_at = le32(header + 0x48); fat_size = le32(header + 0x4C);
+    if (!rom || fseek(rom, 0, SEEK_END) != 0 ||
+        (file_size = ftell(rom)) < 0 || (unsigned long)file_size > UINT32_MAX) {
+        if (rom) fclose(rom);
+        rom = NULL;
+        return 0;
+    }
+    rom_size = (size_t)file_size;
+    rewind(rom);
+    if (rom_size < sizeof header || fread(header, 1, sizeof header, rom) != sizeof header) {
+        fclose(rom);
+        rom = NULL;
+        rom_size = 0u;
+        return 0;
+    }
+
+    fnt_at = le32(header + 0x40);
+    fnt_size = le32(header + 0x44);
+    fat_at = le32(header + 0x48);
+    fat_size = le32(header + 0x4C);
+    if ((size_t)fnt_at > rom_size || (size_t)fnt_size > rom_size - fnt_at ||
+        (size_t)fat_at > rom_size || (size_t)fat_size > rom_size - fat_at) {
+        fclose(rom);
+        rom = NULL;
+        rom_size = 0u;
+        return 0;
+    }
     return 1;
 }
 
@@ -76,6 +108,35 @@ static int find_file(const char *path)
     }
     free(fnt.data);
     return found;
+}
+
+/* Loads a NitroFS file from the user's ROM. The caller owns the returned bytes. */
+uint8_t *plat_assets_load_file(const char *path, size_t *out_size)
+{
+    Blob entry;
+    Blob file;
+    uint32_t start;
+    uint32_t end;
+    int id;
+
+    if (out_size == NULL) return NULL;
+    *out_size = 0u;
+    if (path == NULL || !rom || fat_size < 8u) return NULL;
+
+    id = find_file(path);
+    if (id < 0 || (size_t)id > ((size_t)fat_size - 8u) / 8u) return NULL;
+
+    entry = read_at(fat_at + (uint32_t)id * 8u, 8u);
+    if (entry.data == NULL) return NULL;
+    start = le32(entry.data);
+    end = le32(entry.data + 4u);
+    free(entry.data);
+    if (end <= start) return NULL;
+
+    file = read_at(start, end - start);
+    if (file.data == NULL) return NULL;
+    *out_size = file.size;
+    return file.data;
 }
 
 static Blob unpack_lz10(Blob in)

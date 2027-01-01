@@ -15,6 +15,7 @@
 #include "save_compat.h"
 #include "prof.h"
 #include "assets.h"
+#include "audio_assets.h"
 #include "native_menu.h"
 #include "title_scene.h"
 #include "card.h"
@@ -248,6 +249,8 @@ int main(int argc, char **argv)
                        "(USA Rev 1) sobre o programa, ou coloque-a ao lado dele com o nome platinum.nds.");
         return 2;
     }
+    /* Audio resources are parsed from the supplied ROM; playback is a later stage. */
+    (void)plat_audio_assets_init();
     if (!save_store_init_host()) {
         fail(headless, "Não foi possível inicializar o armazenamento de saves.");
         return 2;

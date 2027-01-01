@@ -3,7 +3,7 @@
 Port nativo para PC de Pokémon Platinum por **recompilação estática**: o código
 ARM do cartucho é traduzido para C e compilado para o computador.
 
-> **Ainda incompleto: sem som.** O armazenamento nativo está ligado às rotinas de save, mas a gravação e a reabertura ainda precisam de validação funcional com uma ROM local. A interface de pausa foi reimaginada como um painel de navegação com área de conteúdo e Save Center integrado; menus simples de escolha usam a mesma identidade. Listas roláveis já têm observação/renderização nativa e a Bolsa recebeu sua primeira interface própria, mantendo a arte animada original da mochila. O painel inferior de descrição ainda usa a apresentação original, e equipe, batalha e outras aplicações continuam em migração. O jogo abre em uma janela e o mapa aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com os personagens. Batalhas ainda não foram testadas.
+> **Ainda incompleto: sem áudio reproduzido.** A primeira camada do sistema de áudio já lê o SDAT da ROM e decodifica amostras PCM8, PCM16 e IMA-ADPCM; sequenciador, driver PXI e saída de áudio ainda estão em desenvolvimento. O armazenamento nativo está ligado às rotinas de save, mas a gravação e a reabertura ainda precisam de validação funcional com uma ROM local. A interface de pausa foi reimaginada como um painel de navegação com área de conteúdo e Save Center integrado; menus simples de escolha usam a mesma identidade. Listas roláveis já têm observação/renderização nativa e a Bolsa recebeu sua primeira interface própria, mantendo a arte animada original da mochila. O painel inferior de descrição ainda usa a apresentação original, e equipe, batalha e outras aplicações continuam em migração. O jogo abre em uma janela e o mapa aparece em 3D: dá para andar pela casa e pela primeira cidade e conversar com os personagens. Batalhas ainda não foram testadas.
 
 Projeto de fã, sem vínculo com Nintendo, Game Freak, Creatures ou The Pokémon
 Company. Este repositório não contém ROM, arquivos do jogo nem código gerado a
@@ -20,7 +20,7 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Imagem 2D (compositor do eidos) | pronto |
 | Janela, teclado, mouse e controle (Windows e Linux) | pronto; remapeamento de teclado e gamepad com persistência |
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
-| Som | falta |
+| Áudio | parser SDAT e decoder SWAV para PCM8/PCM16/IMA-ADPCM; reprodução e driver PXI pendentes |
 | Armazenamento nativo | 4 slots manuais + checkpoint automático após gravações bem-sucedidas; restauração do autosave disponível pela API interna |
 | Save Center | 4 slots manuais, autosave restaurável para slot manual, gerenciamento e exclusão confirmada |
 | Menus nativos | painel de pausa, Save Center, diálogos simples e listas roláveis; primeira interface própria da Bolsa; lógica e callbacks preservados |
@@ -60,8 +60,7 @@ A interface ainda precisa de inspeção visual com ROM real e de uma segunda eta
 
 ### O que ainda é de mentira
 
-O ARM7 não é executado. Energia, chip de save, Wi-Fi e som respondem com
-valores fixos (`runtime/hle.c`). O caminho 3D usa um mecanismo de hardware
+O ARM7 não é executado. Energia, chip de save e Wi-Fi ainda têm respostas provisórias (`runtime/hle.c`). O áudio ainda não é reproduzido: a conclusão dos comandos PXI continua simulada até a implementação do driver nativo. O caminho 3D usa um mecanismo de hardware
 virtual e rasterização de software; a imagem ainda não foi comparada pixel a
 pixel com um console, e alguns efeitos continuam aproximados ou não suportados.
 As telas 2D também não foram comparadas pixel a pixel com um console.
@@ -169,12 +168,14 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 
 - `tools/` extração da ROM, símbolos e compilação
 - `recompiler/` tradutor ARM/Thumb para C
-- `runtime/` CPU, despachante, memória e integração do hardware 3D
+- `runtime/` CPU, despachante, memória, integração do hardware 3D e áudio nativo em desenvolvimento
 - `runtime/ui.c`, `runtime/ui.h` composição widescreen e painel flutuante
 - `runtime/save_store.c`, `runtime/save_store.h` armazenamento versionado, slots independentes, integridade CRC32 e recuperação por backup
 - `runtime/save_menu.c`, `runtime/save_menu.h` Save Center inicial com seleção, gerenciamento e exclusão confirmada de slots manuais
 - `runtime/save_compat.c`, `runtime/save_compat.h` ponte para as rotinas de save do jogo, sem emular o chip Flash do DS
 - `runtime/native_menu.c`, `runtime/native_menu.h` painel de pausa reimaginado, Save Center contextual, menus simples/listas e primeira camada visual da Bolsa
+- `runtime/audio_data.h`, `runtime/audio_sdat.c`, `runtime/audio_wave.c` leitura SDAT/SWAR/SWAV e decodificação de amostras
+- `runtime/audio_assets.c`, `runtime/audio_assets.h` carregamento dos recursos de áudio da ROM
 - `runtime/camera.c`, `runtime/quality.c`, `runtime/profiler.c` câmera, escala 3D e medição de fases
 - `runtime/bindings.c`, `runtime/bindings.h` remapeamento persistente dos 12 comandos DS para teclado e gamepad
 - `third_party/eidos/` compositor 2D e mecanismo 3D de software do eidos

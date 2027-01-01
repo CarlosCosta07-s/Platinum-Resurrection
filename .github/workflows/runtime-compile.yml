@@ -46,6 +46,13 @@ jobs:
             third_party/eidos/engine/g3d/texture.c; do
             compile_one "$src"
           done
+      - name: Compile and run native SDAT and sample decoder tests
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iruntime \
+            runtime/audio_sdat.c runtime/audio_wave.c tests/test_audio_data.c \
+            -o build/test-audio-data
+          ./build/test-audio-data
+
       - name: Link and run the synthetic 3D hardware test
         run: |
           gcc -std=gnu11 -O2 -ffunction-sections -fdata-sections \
