@@ -14,6 +14,7 @@
 #include "settings.h"
 #include "autorun.h"
 #include "field_control.h"
+#include "interaction_buffer.h"
 #include "hw3d.h"
 
 unsigned long hle_frames;
@@ -276,13 +277,22 @@ static void keys_update(unsigned long frame)
     }
     /* A tela de opções e a ficha continuam bloqueando a entrada original. */
     pressed = plat_card_filter(plat_options_filter(pressed));
-    pressed = plat_autorun_apply(
-        pressed,
-        plat_setting(PLAT_SET_AUTO_RUN),
-        plat_field_control_can_move(hle_frames),
-        plat_native_menu_is_active() || plat_options_is_open(),
-        plat_dialog_is_open(),
-        plat_card_is_active());
+    {
+        int field_active = plat_field_control_can_move(hle_frames);
+        int menu_active = plat_native_menu_is_active() || plat_options_is_open();
+        int dialog_active = plat_dialog_is_open();
+        int card_active = plat_card_is_active();
+        const char *buffer_override = getenv("PLAT_INTERACT_BUFFER");
+        int interaction_buffer_enabled =
+            !buffer_override || strcmp(buffer_override, "0") != 0;
+
+        pressed = plat_autorun_apply(
+            pressed, plat_setting(PLAT_SET_AUTO_RUN), field_active,
+            menu_active, dialog_active, card_active);
+        pressed = plat_interaction_buffer_apply(
+            pressed, interaction_buffer_enabled, field_active &&
+            !menu_active && !dialog_active && !card_active, hle_frames);
+    }
     if (plat_options_is_open()) touching = 0;
     keys &= (uint16_t)~(pressed & 0x03FF);
     /* X e Y passam pelo ARM7, numa palavra da memória compartilhada */

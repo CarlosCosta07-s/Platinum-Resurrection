@@ -5,9 +5,24 @@
 
 #include <SDL.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+
+
+/* O teste cobre a restauração de arquivo; não usa leitura/escrita de RAM DS. */
+uint8_t mem_r8(uint32_t address)
+{
+    (void)address;
+    return 0;
+}
+
+void mem_w8(uint32_t address, uint8_t value)
+{
+    (void)address;
+    (void)value;
+}
 
 #define CHECK(condition) do { \
     if (!(condition)) { \

@@ -90,7 +90,7 @@ jobs:
         run: |
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror \
             $(pkg-config --cflags sdl2) -Iruntime \
-            runtime/save_store.c runtime/save_menu.c tests/test_save_menu.c \
+            runtime/save_store.c runtime/save_compat.c runtime/save_menu.c tests/test_save_menu.c \
             $(pkg-config --libs sdl2) -o build/test-save-menu
           ./build/test-save-menu
       - name: Compile and run project-owned camera and quality tests
@@ -150,3 +150,9 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Werror -Iruntime \
             runtime/field_control.c tests/test_field_control.c -o build/test-field-control
           ./build/test-field-control
+
+      - name: Run buffered field interaction tests
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -Iruntime \
+            runtime/interaction_buffer.c tests/test_interaction_buffer.c -o build/test-interaction-buffer
+          ./build/test-interaction-buffer

@@ -51,6 +51,9 @@ int plat_field_control_can_move(unsigned long frame)
     process_manager = mem_r32(current_field_system + FIELD_SYSTEM_PROCESS_MANAGER);
     if (!in_ram(process_manager, PROCESS_MANAGER_REQUIRED_SIZE)) return 0;
 
+    /* FieldSystem_IsRunningFieldMapInner também exige um processo de mapa. */
+    if (!in_ram(mem_r32(process_manager), 4u)) return 0;
+
     /* Replica o predicado de HandleFieldInput() do jogo original. */
     if (mem_r32(process_manager + PROCESS_MANAGER_PAUSE) != 0u) return 0;
     if (mem_r32(current_field_system + FIELD_SYSTEM_RUNNING_MAP) == 0u) return 0;

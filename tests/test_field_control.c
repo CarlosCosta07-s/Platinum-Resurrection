@@ -39,6 +39,7 @@ static void prepare_free_field(void)
 {
     memset(ram, 0, sizeof ram);
     mem_w32(FIELD_SYSTEM, PROCESS_MANAGER);
+    mem_w32(PROCESS_MANAGER, RAM_BASE + 0xA00u); /* active map process */
     mem_w32(FIELD_SYSTEM + 0x10u, 0u); /* no FieldTask */
     mem_w32(FIELD_SYSTEM + 0x68u, 1u); /* runningFieldMap */
     mem_w32(PROCESS_MANAGER + 0x08u, 0u); /* not paused */
@@ -79,6 +80,11 @@ int main(void)
     mem_w32(FIELD_SYSTEM, 0x01000000u);
     plat_field_control_observe(FIELD_ENTRY, FIELD_SYSTEM, 24ul);
     assert(!plat_field_control_can_move(24ul));
+
+    mem_w32(FIELD_SYSTEM, PROCESS_MANAGER);
+    mem_w32(PROCESS_MANAGER, 0u); /* mapa não possui processo pai ativo */
+    plat_field_control_observe(FIELD_ENTRY, FIELD_SYSTEM, 25ul);
+    assert(!plat_field_control_can_move(25ul));
 
     puts("original field movement gate test: PASS");
     return 0;
