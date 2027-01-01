@@ -3,7 +3,7 @@
 #include <limits.h>
 #include <string.h>
 
-#define Q15_ONE 32767
+#define Q15_ONE 32768
 #define Q16_ONE 65536u
 #define Q32_ONE UINT64_C(4294967296)
 #define MAX_SOURCE_SAMPLES (64u * 1024u * 1024u)

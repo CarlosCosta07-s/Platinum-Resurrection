@@ -177,6 +177,7 @@ sobre o jogo. Não distribua o executável compilado: ele contém o código do j
 - `runtime/audio_data.h`, `runtime/audio_sdat.c`, `runtime/audio_wave.c` leitura SDAT/SWAR/SWAV e decodificação de amostras
 - `runtime/audio_assets.c`, `runtime/audio_assets.h` carregamento dos recursos de áudio da ROM
 - `runtime/audio_sseq.c`, `runtime/audio_sseq.h` leitura de cabeçalho, divisão de tracks e decodificação de eventos SSEQ
+- `runtime/audio_player.c`, `runtime/audio_player.h` execução temporizada de tracks e fila limitada de notas
 - `runtime/audio_bank.c`, `runtime/audio_bank.h` leitura de instrumentos SBNK e seleção de regiões por nota
 - `runtime/audio_mixer.c`, `runtime/audio_mixer.h` mixer de 16 vozes com pitch, pan, volume e envelopes
 - `runtime/camera.c`, `runtime/quality.c`, `runtime/profiler.c` câmera, escala 3D e medição de fases

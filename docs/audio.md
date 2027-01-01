@@ -22,11 +22,12 @@ O áudio não executará o ARM7 como uma segunda CPU. O runtime deverá interpre
 - runtime/assets.c: leitura limitada e validada de arquivos NitroFS diretamente da ROM do usuário.
 - runtime/audio_assets.c: inicialização do catálogo data/sound/pl_sound_data.sdat no carregamento da ROM.
 - runtime/audio_sseq.c: validação do cabeçalho SSEQ, descoberta de tracks e decodificação tipada de eventos.
+- runtime/audio_player.c: execução por ticks das tracks independentes, estado de patch/volume/pan/expression/transpose e fila limitada de eventos de nota.
 - runtime/audio_bank.c: leitura SBNK e seleção de regiões de instrumentos PCM, PSG, kits de bateria e key splits.
 - runtime/audio_mixer.c: mixer de 16 vozes com fase Q32.32, interpolação, ajuste de pitch, volume, pan e envelopes; renderização sem alocação.
 - tests/test_audio_data.c e tests/test_audio_sseq.c: testes sintéticos de tabelas SDAT/FAT, SWAR, PCM/ADPCM, cabeçalho SSEQ, tracks e eventos.
 
-**Ainda não há som reproduzido.** O SSEQ é decodificado, mas ainda não existe um player que execute as tracks em tempo real. O contador PXI em runtime/hle.c permanece provisório e responde que as listas terminaram sem executar o driver. O player de tracks SSEQ, a integração de SBNK/SWAR com as vozes, o driver PXI e a saída SDL2 serão implementados em etapas seguintes.
+**Ainda não há som reproduzido.** O player já executa tracks SSEQ e emite eventos de nota, mas ainda não conecta esses eventos aos instrumentos/vozes, nem ao driver PXI ou ao dispositivo SDL2. O contador PXI em runtime/hle.c permanece provisório e responde que as listas terminaram sem executar o driver. O player de tracks SSEQ, a integração de SBNK/SWAR com as vozes, o driver PXI e a saída SDL2 serão implementados em etapas seguintes.
 
 ## Requisitos de desempenho e robustez
 
@@ -41,7 +42,7 @@ O áudio não executará o ARM7 como uma segunda CPU. O runtime deverá interpre
 ## Próximas etapas
 
 1. Mapear na decompilação pret/pokeplatinum as chamadas NNS_Snd e o formato exato das listas PXI enviadas em canal 7.
-2. Transformar o decodificador SSEQ em player de tracks com relógio/ticks, loops, chamadas, estado de instrumento e eventos de nota; depois implementar o carregador SBNK/SWAR para os bancos usados por cada sequência.
+2. Completar o player SSEQ com os opcodes de loop/variáveis usados em Platinum e conectar os eventos de nota ao resolvedor SBNK/SWAR e às vozes do mixer.
 3. Ligar o player SSEQ ao resolvedor SBNK/SWAR e ao mixer de 16 vozes, incluindo os envelopes e os comandos de canal usados por Platinum.
 4. Substituir a simulação de término de PXI por comandos realmente enfileirados e concluídos pelo driver nativo.
 5. Integrar SDL2 Queue Audio, sincronização, pause/resume, volume e diagnóstico de underruns.

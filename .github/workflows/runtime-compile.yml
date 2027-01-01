@@ -74,6 +74,13 @@ jobs:
             -o build/test-audio-mixer
           ./build/test-audio-mixer
 
+      - name: Compile and run native SSEQ multi-track player tests
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iruntime \
+            runtime/audio_sseq.c runtime/audio_player.c tests/test_audio_player.c \
+            -o build/test-audio-player
+          ./build/test-audio-player
+
       - name: Link and run the synthetic 3D hardware test
         run: |
           gcc -std=gnu11 -O2 -ffunction-sections -fdata-sections \
