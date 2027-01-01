@@ -78,7 +78,7 @@ A implementação específica dos menus de uma tela e das receitas de cena de Po
 
 A primeira etapa do armazenamento próprio está implementada em `runtime/save_store.c`:
 
-- Quatro arquivos independentes para saves manuais e um quinto arquivo exclusivo para autosave.
+- Quatro arquivos independentes para saves manuais e um quinto arquivo exclusivo para autosave. Cada gravação do jogo concluída atualiza também um checkpoint automático, sem transformar falha do backup em falha do save manual.
 - Contêiner binário `PRSV` versionado, com identificação do slot, tamanho do payload, geração e CRC32 do cabeçalho e dos dados.
 - Gravação por arquivo temporário, sincronização em disco e substituição atômica; a cópia anterior é preservada como backup.
 - Leitura com validação e recuperação automática a partir do backup quando o arquivo principal está ausente ou corrompido.
@@ -86,7 +86,7 @@ A primeira etapa do armazenamento próprio está implementada em `runtime/save_s
 
 A ponte de compatibilidade também está conectada às três rotinas globais do jogo `SaveData_CardBackupType`, `SaveData_CardLoad` e `SaveData_CardSave`. Ela mantém um espelho de 512 KiB (128 setores de 4 KiB) e persiste esse conteúdo no slot manual selecionado. O formato lógico, os blocos e as verificações internas de Pokémon Platinum permanecem intactos; o port não simula o chip Flash nem o protocolo SPI.
 
-**Limites desta etapa:** a seleção do slot é temporariamente feita por `PLAT_SAVE_SLOT=1..4` (padrão 1); ainda falta uma interface própria para escolher slots, mostrar metadados e apagar saves. O slot automático está reservado e isolado, mas nenhuma rotina o grava. A política e os momentos do autosave continuam em aberto. A integração também precisa de validação funcional com ROM local em execução real.
+**Limites desta etapa:** a seleção do slot é temporariamente feita por `PLAT_SAVE_SLOT=1..4` (padrão 1). O autosave é atualizado após cada gravação de cartão bem-sucedida e pode ser restaurado programaticamente para um slot manual por `save_compat_restore_autosave()`; essa restauração deve ocorrer antes do boot do jogo. Ainda falta conectar a escolha de restauração ao fluxo de inicialização. A integração completa continua precisando de validação com ROM local em execução real.
 
 ## Save Center
 

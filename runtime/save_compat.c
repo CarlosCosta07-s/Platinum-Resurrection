@@ -51,6 +51,46 @@ SaveCompatResult save_compat_init(SaveStoreSlot slot)
     return SAVE_COMPAT_OK;
 }
 
+SaveCompatResult save_compat_restore_autosave(SaveStoreSlot destination)
+{
+    SaveStoreInfo info;
+    SaveStoreResult result;
+    uint8_t *snapshot;
+
+    if ((unsigned)destination >= SAVE_STORE_MANUAL_SLOT_COUNT)
+        return SAVE_COMPAT_INVALID_SLOT;
+
+    result = save_store_get_info(SAVE_STORE_AUTOSAVE, &info);
+    if (result == SAVE_STORE_EMPTY) return SAVE_COMPAT_NO_AUTOSAVE;
+    if (result == SAVE_STORE_CORRUPT) return SAVE_COMPAT_CORRUPT;
+    if (result != SAVE_STORE_OK) return SAVE_COMPAT_STORAGE_ERROR;
+    if (info.payload_size != SAVE_COMPAT_FLASH_SIZE)
+        return SAVE_COMPAT_INCOMPATIBLE;
+
+    snapshot = (uint8_t *)malloc(SAVE_COMPAT_FLASH_SIZE);
+    if (!snapshot) return SAVE_COMPAT_STORAGE_ERROR;
+
+    {
+        size_t loaded_size = 0;
+        result = save_store_read(SAVE_STORE_AUTOSAVE, snapshot,
+                                 SAVE_COMPAT_FLASH_SIZE, &loaded_size);
+        if (result != SAVE_STORE_OK || loaded_size != SAVE_COMPAT_FLASH_SIZE) {
+            free(snapshot);
+            return result == SAVE_STORE_CORRUPT ? SAVE_COMPAT_CORRUPT
+                                                 : SAVE_COMPAT_STORAGE_ERROR;
+        }
+    }
+
+    /* O destino só é alterado depois que o autosave inteiro foi validado. */
+    result = save_store_write(destination, snapshot, SAVE_COMPAT_FLASH_SIZE);
+    free(snapshot);
+    if (result != SAVE_STORE_OK) return SAVE_COMPAT_STORAGE_ERROR;
+
+    fprintf(stderr, "[save] autosave restaurado para o slot %u.\n",
+            (unsigned)destination + 1u);
+    return save_compat_init(destination);
+}
+
 SaveCompatResult save_compat_init_from_environment(void)
 {
     const char *value = getenv("PLAT_SAVE_SLOT");
@@ -127,5 +167,14 @@ uint32_t save_compat_card_save(uint32_t flash_address, uint32_t source,
     }
     free(previous);
     has_saved_data = 1;
+
+    /*
+     * O slot manual já está persistido. O autosave é um checkpoint secundário:
+     * uma falha nele nunca invalida uma gravação manual concluída.
+     */
+    result = save_store_write(SAVE_STORE_AUTOSAVE, flash_image, sizeof flash_image);
+    if (result != SAVE_STORE_OK)
+        fprintf(stderr, "[save] aviso: não foi possível atualizar o autosave (%d).\n",
+                (int)result);
     return 1;
 }

@@ -21,7 +21,7 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Janela, teclado, mouse e controle (Windows e Linux) | pronto; remapeamento de teclado e gamepad com persistência |
 | 3D (FIFO GX, registradores, texturas e rasterizador de software) | pronto no quarto, na casa e na primeira cidade; modo 2x disponível |
 | Som | falta |
-| Armazenamento nativo | 4 slots manuais + autosave independente; leitura/gravação ligada às rotinas de save do jogo |
+| Armazenamento nativo | 4 slots manuais + checkpoint automático após gravações bem-sucedidas; restauração do autosave disponível pela API interna |
 | Save Center | 4 slots manuais, estados/gerações, autosave separado e gerenciamento com exclusão confirmada |
 | Menus nativos | painel de pausa, Save Center, diálogos simples e listas roláveis; primeira interface própria da Bolsa; lógica e callbacks preservados |
 
