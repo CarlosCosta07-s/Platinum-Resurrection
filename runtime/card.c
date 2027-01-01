@@ -45,6 +45,8 @@ void plat_card_observe(uint32_t pc, uint32_t app_manager)
 
 static int active(void) { return data && frame_number - seen_frame <= 3u; }
 
+int plat_card_is_active(void) { return active(); }
+
 uint16_t plat_card_filter(uint16_t pressed)
 {
     return active() ? (uint16_t)(pressed & ~1u) : pressed;
