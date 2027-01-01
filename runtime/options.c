@@ -292,6 +292,24 @@ void plat_options_click(int x, int y)
 
     if (!plat_options_is_open() || (game_closing && !manual_open)) return;
     if (control_capture) return;
+
+    /* Fechar e trocar de aba continuam disponíveis em todas as categorias. */
+    if (inside(x, y, PLAT_OPT_CLOSE_X, PLAT_OPT_CLOSE_Y,
+               PLAT_OPT_CLOSE_W, PLAT_OPT_CLOSE_H)) {
+        close_screen();
+        return;
+    }
+
+    n = tabs(list);
+    for (unsigned i = 0; i < n; i++) {
+        if (inside(x, y, PLAT_OPT_TAB_X + (int)i * PLAT_OPT_TAB_W,
+                   PLAT_OPT_TAB_Y, PLAT_OPT_TAB_W, PLAT_OPT_TAB_H)) {
+            tab = i;
+            row = 0;
+            return;
+        }
+    }
+
     if (current_tab() == PLAT_TAB_CONTROLS) {
         for (unsigned i = 0; i < PLAT_OPT_CONTROL_ROWS; i++) {
             int cy = PLAT_OPT_ROW_Y + 62 + (int)i * 31;
@@ -306,26 +324,17 @@ void plat_options_click(int x, int y)
         }
         return;
     }
-    if (inside(x, y, PLAT_OPT_CLOSE_X, PLAT_OPT_CLOSE_Y, PLAT_OPT_CLOSE_W, PLAT_OPT_CLOSE_H)) {
-        close_screen();
-        return;
-    }
-    n = tabs(list);
-    for (unsigned i = 0; i < n; i++)
-        if (inside(x, y, PLAT_OPT_TAB_X + (int)i * PLAT_OPT_TAB_W, PLAT_OPT_TAB_Y,
-                   PLAT_OPT_TAB_W, PLAT_OPT_TAB_H)) {
-            tab = i;
-            row = 0;
-            return;
-        }
-    for (unsigned i = 0; i < rows_of(current_tab()); i++)
-        if (inside(x, y, PLAT_OPT_ROW_X, PLAT_OPT_ROW_Y + (int)i * PLAT_OPT_ROW_H,
+
+    for (unsigned i = 0; i < rows_of(current_tab()); i++) {
+        if (inside(x, y, PLAT_OPT_ROW_X,
+                   PLAT_OPT_ROW_Y + (int)i * PLAT_OPT_ROW_H,
                    PLAT_OPT_ROW_W, PLAT_OPT_ROW_H)) {
             row = i;
             if (x >= PLAT_OPT_LEFT_X)
                 change(i, x < PLAT_OPT_LEFT_X + 60 ? -1 : 1);
             return;
         }
+    }
 }
 
 void plat_options_view(PlatOptionsView *v)
