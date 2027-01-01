@@ -105,8 +105,12 @@ int main(void)
     assert(plat_options_capture_gamepad(SDL_CONTROLLER_BUTTON_X));
     assert(plat_bindings_gamepad(1) == SDL_CONTROLLER_BUTTON_X);
     assert(plat_bindings_gamepad(10) == SDL_CONTROLLER_BUTTON_B);
+    /* É possível fechar com o mouse mesmo no meio de uma captura. */
+    plat_options_click(315 + 10, PLAT_OPT_ROW_Y + 62 + 5);
+    assert(plat_options_capture_active());
     plat_options_click(PLAT_OPT_CLOSE_X + 5, PLAT_OPT_CLOSE_Y + 5);
     assert(!plat_options_is_open());
+    assert(!plat_options_capture_active());
 
     /* A aba Comfort oferece corrida automática e ajustes dos dois analógicos. */
     plat_options_toggle();
@@ -115,8 +119,8 @@ int main(void)
     assert(v.open && v.tabs[v.tab] == PLAT_TAB_COMFORT);
     assert(v.row_count == 7u);
     assert(!strcmp(v.values[3], "Off"));
-    assert(!strcmp(v.values[4], "High"));
-    assert(!strcmp(v.values[5], "Medium"));
+    assert(!strcmp(v.values[4], "Original"));
+    assert(!strcmp(v.values[5], "Original"));
     assert(!strcmp(v.values[6], "Normal"));
 
     press(0x080u);                                /* Turbo Button */
