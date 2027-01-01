@@ -85,10 +85,13 @@ int plat_swar_wave(const PlatSwar *swar, uint32_t index, PlatSwav *out)
     out->loop_offset_words = rd16(swar->data + offset + 6u);
     out->nonloop_length_words = rd32(swar->data + offset + 8u);
     if (out->sample_rate == 0u) return -1;
-    if ((size_t)out->loop_offset_words >
-        (SIZE_MAX / 4u) - (size_t)out->nonloop_length_words) return -1;
-    bytes = ((size_t)out->loop_offset_words +
-             (size_t)out->nonloop_length_words) * 4u;
+    {
+        size_t loop_words = (size_t)out->loop_offset_words;
+        size_t nonloop_words = (size_t)out->nonloop_length_words;
+        if (nonloop_words > SIZE_MAX / 4u ||
+            loop_words > SIZE_MAX / 4u - nonloop_words) return -1;
+        bytes = (loop_words + nonloop_words) * 4u;
+    }
     if (!range_ok(end, offset + 12u, bytes)) return -1;
     if (type == PLAT_WAVE_ADPCM && bytes < 4u) return -1;
     if (type == PLAT_WAVE_PCM16 && (bytes & 1u) != 0u) return -1;

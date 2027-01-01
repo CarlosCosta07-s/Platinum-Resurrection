@@ -233,14 +233,20 @@ int plat_sdat_wavarc_file_id(const PlatSdat *sdat, uint32_t index, uint32_t *out
 int plat_sdat_raw_file(const PlatSdat *sdat, uint32_t file_id, PlatAudioBlob *out)
 {
     size_t entry;
+    size_t file_start;
+    size_t file_end;
     uint32_t offset;
     uint32_t length;
 
-    if (sdat == NULL || out == NULL || file_id >= sdat->fat_count) return -1;
+    if (sdat == NULL || out == NULL || sdat->file == NULL ||
+        file_id >= sdat->fat_count) return -1;
     entry = SDAT_FAT_ENTRIES + (size_t)file_id * SDAT_FAT_ENTRY_SIZE;
     offset = rd32(sdat->fat + entry);
     length = rd32(sdat->fat + entry + 4u);
-    if (length == 0u || !range_ok(sdat->size, offset, length)) return -1;
+    file_start = (size_t)(sdat->file - sdat->data);
+    file_end = file_start + sdat->file_size;
+    if (length == 0u || offset < file_start + 8u ||
+        !range_ok(file_end, offset, length)) return -1;
     out->data = sdat->data + offset;
     out->size = length;
     return 0;

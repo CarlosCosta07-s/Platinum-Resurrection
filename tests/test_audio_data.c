@@ -112,6 +112,20 @@ static void test_sdat(void)
     assert(file.size == 0x20u && memcmp(file.data, "SWAR_TEST_DATA", 14u) == 0);
     assert(plat_sdat_raw_file(&sdat, 2u, &file) != 0);
 
+    /* FAT entries may not expose the FILE header or escape the FILE block. */
+    {
+        uint8_t malformed[sizeof(image)];
+        memcpy(malformed, image, sizeof(image));
+        put32(malformed + 0xF0u + 0x0Cu, 0x11Cu);
+        assert(plat_sdat_open(&sdat, malformed, sizeof(malformed)) == 0);
+        assert(plat_sdat_raw_file(&sdat, 0u, &file) != 0);
+        memcpy(malformed, image, sizeof(image));
+        put32(malformed + 0xF0u + 0x0Cu, 0x158u);
+        put32(malformed + 0xF0u + 0x10u, 0x20u);
+        assert(plat_sdat_open(&sdat, malformed, sizeof(malformed)) == 0);
+        assert(plat_sdat_raw_file(&sdat, 0u, &file) != 0);
+    }
+
     image[0x20u] = 0xFFu;
     assert(plat_sdat_open(&sdat, image, sizeof(image)) != 0);
     assert(plat_sdat_count(&sdat, PLAT_SDAT_SEQ) == 0u);
