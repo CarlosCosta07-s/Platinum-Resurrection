@@ -301,6 +301,18 @@ int main(int argc, char **argv)
                            sym_addr_any("FieldTask_RunScript"),
                            sym_addr_any("FieldInput_Process"),
                            sym_addr("FieldSystem_RunInitScript"));
+    {
+        const PlatFieldEventDetailSymbols detail_symbols = {
+            sym_addr_any("Field_CheckSign"),
+            sym_addr_any("Field_CheckCoordEvent"),
+            sym_addr_any("Field_ProcessStep"),
+            sym_addr_any("FieldSystem_TrySetVillaFurnitureScript"),
+            sym_addr_any("FieldEvent_GetInteractedBgEventScript"),
+            sym_addr_any("HoneyTree_TryInteract"),
+            sym_addr_any("Field_TileBehaviorToScript")
+        };
+        plat_field_events_set_detail_symbols(&detail_symbols);
+    }
     plat_map_flow_init(sym_addr("HandleInputsEventsAndProcesses"),
                        sym_addr_any("FieldTransition_FinishMap"),
                        sym_addr_any("FieldTransition_StartMap"),
