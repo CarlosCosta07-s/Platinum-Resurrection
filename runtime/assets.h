@@ -1,6 +1,7 @@
 #ifndef PLAT_ASSETS_H
 #define PLAT_ASSETS_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /*
