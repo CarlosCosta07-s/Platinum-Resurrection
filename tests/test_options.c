@@ -68,6 +68,9 @@ int main(void)
     assert(mem_r32(data + 4u) == 6u);
     assert((mem_r32(data + 16u) & 3u) == 1u);
 
+    /* O menu original termina a observação alguns quadros depois do fechamento. */
+    for (unsigned i = 0; i < 4u; i++) plat_options_advance_frame();
+
     /* A aba Controls agora permite remapear teclado e gamepad. */
     plat_options_toggle();
     press(0x100u);                                /* Controls */
