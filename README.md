@@ -123,6 +123,11 @@ Se o jogo parar em algo que o port não suporta, ele grava `platinum-erro.txt`.
 
 ## Testes e diagnóstico
 
+## Fixture de save sintético
+
+Para testar o armazenamento e o fluxo original de inicialização de uma partida nova, gere um slot PRSV local com `python tools/create_synthetic_save.py`. O fixture não contém progresso, equipe ou insígnias e não é versionado. Instruções e limites: [docs/save-sintetico.md](docs/save-sintetico.md).
+
+
 ```sh
 pip install unicorn
 python3 tests/test_diff.py --extract extract
