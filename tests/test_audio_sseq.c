@@ -104,12 +104,10 @@ static void test_rejects_malformed(void)
     assert(plat_sseq_decode_event(&sequence, 0x1Fu, &event) != 0);
 
     build_sseq(data, sizeof(data));
-    data[0x24u] = 60u;
-    data[0x25u] = 100u;
-    data[0x26u] = 0x80u;
-    data[0x27u] = 0x80u;
+    /* Only one byte remains at the end of DATA: a note cannot fit. */
+    data[0x2Fu] = 0x3Cu;
     assert(plat_sseq_open(&sequence, (PlatAudioBlob){data, sizeof(data)}) == 0);
-    assert(plat_sseq_decode_event(&sequence, 0x24u, &event) != 0);
+    assert(plat_sseq_decode_event(&sequence, 0x2Fu, &event) != 0);
 
     build_sseq(data, sizeof(data));
     put32(data + 0x18u, 0xFFFFFFF0u);
