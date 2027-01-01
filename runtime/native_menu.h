@@ -36,4 +36,30 @@ int plat_native_menu_get_bag_state(unsigned *pocket_type,
                                    unsigned *occupied_items,
                                    unsigned *selected_item,
                                    unsigned *selected_quantity);
+
+/* Retrato somente-leitura do que o jogo está mostrando, para a interface moderna. */
+#define PLAT_VIEW_ROWS 24u
+typedef enum {
+    PLAT_VIEW_NONE, PLAT_VIEW_PAUSE, PLAT_VIEW_CHOICE, PLAT_VIEW_LIST, PLAT_VIEW_BAG
+} PlatViewKind;
+typedef struct {
+    PlatViewKind kind;
+    unsigned count, cursor;              /* linhas em labels[] e a selecionada */
+    unsigned columns, rows;              /* grade dos menus de escolha */
+    unsigned screen;                     /* 0 = tela de cima, 1 = de baixo */
+    int x, y, width, height;             /* janela original, em pixels DS */
+    const char *labels[PLAT_VIEW_ROWS];
+    uint8_t headers[PLAT_VIEW_ROWS];
+    uint8_t has_item[PLAT_VIEW_ROWS];
+    uint16_t item_ids[PLAT_VIEW_ROWS];
+    uint16_t quantities[PLAT_VIEW_ROWS];
+    uint8_t options[PLAT_VIEW_ROWS];     /* ids do menu de pausa */
+    unsigned pocket, pocket_count;       /* Bolsa */
+    uint8_t pockets[8];
+} PlatView;
+void plat_native_menu_view(PlatView *view);
+
+/* Campo (mundo livre, sem outra aplicação aberta por cima). */
+void plat_native_menu_set_field_entry(uint32_t field_process_entry);
+int plat_native_menu_field_active(void);
 #endif

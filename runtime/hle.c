@@ -252,6 +252,8 @@ static void keys_update(unsigned long frame)
         if (sscanf(button, "T%u/%u", &touch_x, &touch_y) == 2) touching = 1;
         for (int i = 0; i < 10; i++)
             if (!strcmp(button, names[i])) keys &= (uint16_t)~(1u << i);
+        if (!strcmp(button, "X")) mem_w16(0x027FFFA8u, 0x2C00 & ~0x0400);
+        if (!strcmp(button, "Y")) mem_w16(0x027FFFA8u, 0x2C00 & ~0x0800);
     }
     mem_w16(0x04000130u, keys);
 }
@@ -381,6 +383,8 @@ static struct { const char *name; void (*fn)(Cpu *); uint32_t addr; } hooks[] = 
     { "SNDi_GetFinishedCommandTag", snd_finished_tag, 0 },
     { "CARDi_ReadRom", card_read_rom, 0 },
     { "TP_RequestSamplingAsync", return_zero, 0 },
+    { "TP_WaitBusy", return_zero, 0 },
+    { "TP_CheckError", return_zero, 0 },
     { "TP_WaitRawResult", tp_wait_result, 0 },
     { "TP_GetCalibratedPoint", tp_calibrated_point, 0 },
     { "SaveData_CardBackupType", save_card_backup_type, 0 },

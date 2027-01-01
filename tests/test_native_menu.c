@@ -54,8 +54,8 @@ void mem_w32(uint32_t address, uint32_t value)
 
 static uint16_t test_string_char(char c)
 {
-    if (c >= 'A' && c <= 'Z') return (uint16_t)(298u + (unsigned)(c - 'A'));
-    if (c >= 'a' && c <= 'z') return (uint16_t)(324u + (unsigned)(c - 'a'));
+    if (c >= 'A' && c <= 'Z') return (uint16_t)(0x12Bu + (unsigned)(c - 'A'));
+    if (c >= 'a' && c <= 'z') return (uint16_t)(0x145u + (unsigned)(c - 'a'));
     if (c == ' ') return 477u;
     return 477u;
 }
@@ -190,16 +190,16 @@ int main(void)
     mem_w16(yes_string, 4u);
     mem_w16(yes_string + 2u, 3u);
     mem_w32(yes_string + 4u, 0xB6F8D2ECu);
-    mem_w16(yes_string + 8u, 322u);      /* Y */
-    mem_w16(yes_string + 10u, 302u);     /* E */
-    mem_w16(yes_string + 12u, 316u);     /* S */
+    mem_w16(yes_string + 8u, 0x143u);    /* Y */
+    mem_w16(yes_string + 10u, 0x12Fu);    /* E */
+    mem_w16(yes_string + 12u, 0x13Du);    /* S */
     mem_w16(yes_string + 14u, 0xFFFEu);
 
     mem_w16(no_string, 3u);
     mem_w16(no_string + 2u, 2u);
     mem_w32(no_string + 4u, 0xB6F8D2ECu);
-    mem_w16(no_string + 8u, 311u);       /* N */
-    mem_w16(no_string + 10u, 312u);      /* O */
+    mem_w16(no_string + 8u, 0x138u);     /* N */
+    mem_w16(no_string + 10u, 0x139u);    /* O */
     mem_w16(no_string + 12u, 0xFFFEu);
 
     plat_native_menu_observe(process_entry, basic_menu);

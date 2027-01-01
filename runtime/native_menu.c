@@ -139,6 +139,9 @@ static StandardMenu standard_menu;
 static uint64_t standard_last_seen_frame;
 static ListMenuVisual list_menu;
 static uint64_t list_menu_last_seen_frame;
+static uint32_t field_entry;
+static uint64_t field_last_seen_frame;
+static int field_seen, field_child;
 
 static int ram_range(uint32_t address, unsigned size)
 {
@@ -166,30 +169,32 @@ void plat_native_menu_init(uint32_t entry, uint32_t menu_process_entry,
 }
 
 
+/* Códigos de tools/msgenc/charmap.txt (pret/pokeplatinum). */
 static char decode_menu_char(uint16_t code)
 {
-    if (code >= 288u && code <= 297u) return (char)('0' + (code - 288u));
-    if (code >= 298u && code <= 323u) return (char)('A' + (code - 298u));
-    if (code >= 324u && code <= 349u) return (char)('a' + (code - 324u));
+    if (code >= 0x121u && code <= 0x12Au) return (char)('0' + (code - 0x121u));
+    if (code >= 0x12Bu && code <= 0x144u) return (char)('A' + (code - 0x12Bu));
+    if (code >= 0x145u && code <= 0x15Eu) return (char)('a' + (code - 0x145u));
     switch (code) {
-    case 428u: return ',';
-    case 429u: return '.';
-    case 426u: return '!';
-    case 427u: return '?';
-    case 432u: return '/';
-    case 433u: case 434u: return '\'';
-    case 440u: return '(';
-    case 441u: return ')';
-    case 444u: return '+';
-    case 445u: return '-';
-    case 448u: return '=';
-    case 451u: return ':';
-    case 452u: return ';';
-    case 477u: return ' ';
-    case CHAR_CR: return ' ';
+    case 0x188u: return 'e';   /* é */
+    case 0x1ABu: return '!';
+    case 0x1ACu: return '?';
+    case 0x1ADu: return ',';
+    case 0x1AEu: return '.';
+    case 0x1B1u: return '/';
+    case 0x1B2u: case 0x1B3u: return '\'';
+    case 0x1B9u: return '(';
+    case 0x1BAu: return ')';
+    case 0x1BDu: return '+';
+    case 0x1BEu: return '-';
+    case 0x1C1u: return '=';
+    case 0x1C2u: return '&';
+    case 0x1C4u: return ':';
+    case 0x1C5u: return ';';
     default: return ' ';
     }
 }
+
 
 static int read_menu_string(uint32_t address, char *out, unsigned capacity)
 {
@@ -442,10 +447,89 @@ invalid:
     memset(&standard_menu, 0, sizeof standard_menu);
 }
 
+void plat_native_menu_set_field_entry(uint32_t field_process_entry)
+{
+    field_entry = field_process_entry;
+    field_seen = 0;
+}
+
+/* FieldSystem.processManager = +0; FieldProcessManager.child = +4. */
+static void observe_field(uint32_t field_system)
+{
+    uint32_t manager;
+
+    if (!ram_range(field_system, 4u)) return;
+    manager = mem_r32(field_system);
+    if (!ram_range(manager, 8u)) return;
+    field_child = mem_r32(manager + 4u) != 0u;
+    field_seen = 1;
+    field_last_seen_frame = frame_number;
+}
+
+int plat_native_menu_field_active(void)
+{
+    return field_seen && !field_child &&
+           frame_number - field_last_seen_frame <= 3u;
+}
+
+void plat_native_menu_view(PlatView *view)
+{
+    static const char *const pause_labels[] = {
+        "Pok\xe9" "dex", "Pok\xe9" "mon", "Bag", "Trainer Card", "Save",
+        "Options", "Exit", "Chat", "Retire"
+    };
+    unsigned i;
+
+    memset(view, 0, sizeof *view);
+    if (visible && frame_number - last_seen_frame <= 1u) {
+        view->kind = PLAT_VIEW_PAUSE;
+        view->count = option_count;
+        view->cursor = cursor_position;
+        for (i = 0; i < option_count; i++) {
+            view->options[i] = option_ids[i];
+            view->labels[i] = pause_labels[option_ids[i]];
+        }
+    } else if (standard_menu_is_active()) {
+        const StandardMenu *m = &standard_menu;
+        view->kind = PLAT_VIEW_CHOICE;
+        view->count = m->count;
+        view->cursor = m->suppress_cursor ? m->count : m->cursor;
+        view->columns = m->columns;
+        view->rows = m->rows;
+        view->screen = m->screen;
+        view->x = m->x; view->y = m->y;
+        view->width = m->width; view->height = m->height;
+        for (i = 0; i < m->count; i++) view->labels[i] = m->labels[i];
+    } else if (list_menu_is_active()) {
+        const ListMenuVisual *m = &list_menu;
+        view->kind = m->is_bag ? PLAT_VIEW_BAG : PLAT_VIEW_LIST;
+        view->count = m->max_display;
+        view->cursor = m->cursor_pos;
+        view->screen = m->screen;
+        view->x = m->x; view->y = m->y;
+        view->width = m->width; view->height = m->height;
+        for (i = 0; i < m->max_display; i++) {
+            view->labels[i] = m->labels[i];
+            view->headers[i] = m->headers[i];
+            view->has_item[i] = m->has_item[i];
+            view->item_ids[i] = m->item_ids[i];
+            view->quantities[i] = m->quantities[i];
+        }
+        view->pocket = m->pocket_type;
+        view->pocket_count = m->accessible_pocket_count;
+        memcpy(view->pockets, m->accessible_pocket_types, sizeof view->pockets);
+    }
+}
+
 void plat_native_menu_observe(uint32_t pc, uint32_t argument0)
 {
     uint32_t start_menu, menu_object;
     unsigned count, cursor;
+
+    if (field_entry && pc == field_entry) {
+        observe_field(argument0);
+        return;
+    }
 
     if (start_menu_entry && pc == start_menu_entry) {
         if (!ram_range(argument0, FIELD_TASK_ENV_OFFSET + 4u)) {

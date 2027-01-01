@@ -14,6 +14,8 @@
 #include "port.h"
 #include "ui.h"
 #include "native_menu.h"
+#include "hud.h"
+#include "camera.h"
 
 /* ganchos do eidos que não se aplicam aqui */
 long bw_arc_member_size(BwArcFile *arc, u32 member) { (void)arc; (void)member; return -1; }
@@ -149,40 +151,61 @@ void video_frame(unsigned long frame)
     }
     eidos_prof_end(EIDOS_PROF_MAIN, phase_start);
 
-    /*
-     * As duas camadas nativas só redesenham pixels. A navegação e os callbacks
-     * continuam nas funções recompiladas do jogo.
-     */
-    plat_native_menu_render(bottom, width, height, scale);
-    plat_native_menu_render_standard(top, width, height, scale, 0);
-    plat_native_menu_render_standard(bottom, width, height, scale, 1);
-    plat_native_menu_render_list(top, width, height, scale, 0);
-    plat_native_menu_render_list(bottom, width, height, scale, 1);
+    if (plat_ui_single_enabled()) {
+        PlatView view;
+        PlatLayout layout;
+        uint8_t *composed;
+        unsigned cursor_x = 0, cursor_y = 0;
+        int field = plat_native_menu_field_active();
+        int cursor, show_touch;
 
-    if (shot) {
-        char path[1024];
+        /* A câmera 16:9 só vale para o mundo em tela cheia. */
+        plat_camera_apply(field);
+        plat_native_menu_view(&view);
+        cursor = window_active() && window_touch_cursor(&cursor_x, &cursor_y);
+        show_touch = cursor || (window_active() && window_touch_shown()) ||
+                     (view.kind == PLAT_VIEW_CHOICE && view.screen == 1u) ||
+                     (view.kind == PLAT_VIEW_LIST && view.screen == 1u);
+        layout = plat_ui_layout(field, show_touch);
+
+        phase_start = eidos_prof_begin();
+        composed = plat_ui_compose(top, bottom, scale, &layout);
+        plat_hud_draw(composed, &view, &layout, top, scale);
+        if (cursor) plat_hud_draw_cursor(composed, &layout, cursor_x, cursor_y);
+        eidos_prof_end(EIDOS_PROF_UI, phase_start);
+
+        if (shot) {
+            char path[1024];
+            snprintf(path, sizeof path, "%s/quadro%06lu.png", dir, frame);
+            write_png(path, composed, PLAT_UI_SINGLE_WIDTH, PLAT_UI_SINGLE_HEIGHT);
+        }
+        if (window_active()) {
+            if (layout.bottom_w > 0)
+                window_frame_ex(composed, PLAT_UI_SINGLE_WIDTH, PLAT_UI_SINGLE_HEIGHT,
+                                layout.bottom_x, layout.bottom_y,
+                                layout.bottom_w, layout.bottom_h);
+            else   /* escondida: retângulo de toque fora do quadro */
+                window_frame_ex(composed, PLAT_UI_SINGLE_WIDTH, PLAT_UI_SINGLE_HEIGHT,
+                                -10, -10, 1, 1);
+        }
+    } else {
+        /* Duas telas: aparência original do DS com as molduras antigas. */
+        plat_camera_apply(0);
+        plat_native_menu_render(bottom, width, height, scale);
+        plat_native_menu_render_standard(top, width, height, scale, 0);
+        plat_native_menu_render_standard(bottom, width, height, scale, 1);
+        plat_native_menu_render_list(top, width, height, scale, 0);
+        plat_native_menu_render_list(bottom, width, height, scale, 1);
+
         stack_screens(top, bottom, width, height);
-        snprintf(path, sizeof path, "%s/quadro%06lu.png", dir, frame);
-        write_png(path, stacked_screens, width, height * 2u);
-    }
-
-    if (window_active()) {
-        if (plat_ui_single_enabled()) {
-            int out_w, out_h, tx, ty, tw, th;
-            const uint8_t *composed;
-            phase_start = eidos_prof_begin();
-            composed = plat_ui_compose(top, bottom, scale,
-                                       plat_native_menu_is_active(),
-                                       &out_w, &out_h, &tx, &ty, &tw, &th);
-            eidos_prof_end(EIDOS_PROF_UI, phase_start);
-            if (composed) {
-                window_frame_ex(composed, out_w, out_h, tx, ty, tw, th);
-            }
-        } else {
-            stack_screens(top, bottom, width, height);
+        if (shot) {
+            char path[1024];
+            snprintf(path, sizeof path, "%s/quadro%06lu.png", dir, frame);
+            write_png(path, stacked_screens, width, height * 2u);
+        }
+        if (window_active())
             window_frame_ex(stacked_screens, (int)width, (int)(height * 2u),
                             0, (int)height, (int)width, (int)height);
-        }
     }
 
 frame_done:

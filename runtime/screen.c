@@ -22,6 +22,9 @@ static SDL_Texture *tex;
 static SDL_GameController *controller;
 static int fast, fullscreen, mouse_down;
 static int linear_filter;
+/* Toque pelo gamepad: cursor no analógico direito, toca com o gatilho direito. */
+static int touch_shown, cursor_frames, trigger_left_down, pad_touching;
+static int cursor_x = 128 * 256, cursor_y = 96 * 256;   /* DS em ponto fixo 8.8 */
 static int texture_w = 256, texture_h = 384;
 static int touch_left, touch_top = 192, touch_width = 256, touch_height = 192;
 
@@ -116,7 +119,11 @@ int window_open(void)
     SDL_GameControllerEventState(SDL_ENABLE);
     find_controller();
 
-    output_window_size(256, 384, &window_w, &window_h);
+    if (plat_ui_single_enabled()) {
+        texture_w = PLAT_UI_SINGLE_WIDTH;
+        texture_h = PLAT_UI_SINGLE_HEIGHT;
+    }
+    output_window_size(texture_w, texture_h, &window_w, &window_h);
     win = SDL_CreateWindow("Platinum Resurrection", SDL_WINDOWPOS_CENTERED,
                            SDL_WINDOWPOS_CENTERED, window_w, window_h,
                            SDL_WINDOW_RESIZABLE);
@@ -124,9 +131,9 @@ int window_open(void)
     ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
     if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
     if (!ren) return 0;
-    SDL_RenderSetLogicalSize(ren, 256, 384);
+    SDL_RenderSetLogicalSize(ren, texture_w, texture_h);
     tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32,
-                            SDL_TEXTUREACCESS_STREAMING, 256, 384);
+                            SDL_TEXTUREACCESS_STREAMING, texture_w, texture_h);
     apply_texture_filter();
     update_title();
     return tex != NULL;
@@ -138,7 +145,11 @@ int window_save_menu(unsigned initial_slot, unsigned *selected_slot)
 {
     if (win == NULL || ren == NULL) return 0;
     SDL_RenderSetLogicalSize(ren, 256, 384);
-    return save_menu_run(ren, initial_slot, selected_slot);
+    {
+        int result = save_menu_run(ren, initial_slot, selected_slot);
+        SDL_RenderSetLogicalSize(ren, texture_w, texture_h);
+        return result;
+    }
 }
 
 /* Ajusta textura e área lógica quando muda a resolução interna ou o layout. */
@@ -210,6 +221,57 @@ static void controller_keys(uint16_t *mask)
     if (ly > 16000) *mask |= 1u << 7;
 }
 
+int window_touch_shown(void) { return touch_shown; }
+
+int window_touch_cursor(unsigned *x, unsigned *y)
+{
+    if (cursor_frames <= 0) return 0;
+    *x = (unsigned)(cursor_x / 256);
+    *y = (unsigned)(cursor_y / 256);
+    return 1;
+}
+
+static int stick(SDL_GameControllerAxis axis)
+{
+    int v = SDL_GameControllerGetAxis(controller, axis);
+    return v > 8000 || v < -8000 ? v : 0;
+}
+
+static void controller_touch(void)
+{
+    int rx, ry, left, right;
+
+    if (cursor_frames > 0) cursor_frames--;
+    if (controller == NULL) return;
+    rx = stick(SDL_CONTROLLER_AXIS_RIGHTX);
+    ry = stick(SDL_CONTROLLER_AXIS_RIGHTY);
+    left = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 16000;
+    right = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16000;
+
+    if (left && !trigger_left_down) touch_shown = !touch_shown;
+    trigger_left_down = left;
+
+    if (rx || ry) {
+        cursor_x += rx / 40;        /* cerca de 3 pixels DS por quadro */
+        cursor_y += ry / 40;
+        if (cursor_x < 0) cursor_x = 0;
+        if (cursor_y < 0) cursor_y = 0;
+        if (cursor_x > 255 * 256) cursor_x = 255 * 256;
+        if (cursor_y > 191 * 256) cursor_y = 191 * 256;
+    }
+    if (rx || ry || right) cursor_frames = 120;
+
+    if (right) {
+        host_input.touching = 1;
+        host_input.x = (unsigned)(cursor_x / 256);
+        host_input.y = (unsigned)(cursor_y / 256);
+        pad_touching = 1;
+    } else if (pad_touching) {
+        host_input.touching = 0;
+        pad_touching = 0;
+    }
+}
+
 static void events(void)
 {
     static int tapped;
@@ -243,12 +305,12 @@ static void events(void)
                 update_title();
             } else if (e.key.keysym.scancode == SDL_SCANCODE_F9 && !e.key.repeat) {
                 plat_camera_cycle();
-                plat_camera_apply(plat_ui_single_enabled());
                 update_title();
             } else if (e.key.keysym.scancode == SDL_SCANCODE_F10 && !e.key.repeat) {
                 plat_ui_toggle();
-                plat_camera_apply(plat_ui_single_enabled());
                 update_title();
+            } else if (e.key.keysym.scancode == SDL_SCANCODE_C && !e.key.repeat) {
+                touch_shown = !touch_shown;
             } else if (e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) {
                 fullscreen = !fullscreen;
                 SDL_SetWindowFullscreen(win, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
@@ -280,6 +342,7 @@ static void events(void)
                 host_input.keys |= (uint16_t)(1u << i);
         }
         controller_keys(&host_input.keys);
+        controller_touch();
         fast = state[SDL_SCANCODE_TAB];
     }
 }

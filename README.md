@@ -26,9 +26,17 @@ partir deles: você fornece sua própria cópia e tudo é gerado na sua máquina
 | Menus nativos | painel de pausa, Save Center, diálogos simples e listas roláveis; primeira interface própria da Bolsa; lógica e callbacks preservados |
 
 
-### Modo widescreen, câmera e qualidade gráfica
+### Modo de tela única (padrão)
 
-O modo de uma tela agora usa o campo de visão do motor GX para ampliar a cena horizontalmente a 16:9. O mundo ocupa a janela panorâmica inteira, sem esticar personagens ou depender de uma cópia desfocada para completar as laterais. A tela inferior continua em um painel flutuante com toque convertido para as coordenadas DS. Quando o painel de pausa ou um diálogo simples está ativo, esse painel aumenta para dar mais espaço à nova interface e continua mostrando o mundo do jogo ao fundo.
+Segue a ideia do modo de uma tela do [eidos](https://github.com/Project-Holon/eidos): uma imagem só, com a interface redesenhada por cima do jogo (quadro 1280x720, fonte Nunito, licença OFL em `third_party/nunito`).
+
+- **No campo**, o mundo ocupa a janela inteira. A tela de toque abre com **C** ou o gatilho esquerdo.
+- **Fora do campo** e em telas ainda não redesenhadas, as duas telas ficam lado a lado, em escala inteira e sem sobreposição.
+- **Toque no gamepad:** o analógico direito move um cursor e o gatilho direito toca.
+- **Já redesenhados:** menu de pausa e menus de escolha (vistos com a ROM). Listas e Bolsa têm desenho novo, mas a Bolsa ainda **não é reconhecida** no jogo real e aparece no visual original.
+- **Falta:** textos de diálogo, botões de toque, equipe, resumo, Pokédex, PC, lojas, batalhas (inclusive sobre o mapa) e a tela inicial de saves.
+
+`PLAT_LAYOUT=dual` inicia com as duas telas do DS.
 
 - **F10:** alterna entre o layout DS e o widescreen.
 - **F9:** alterna entre três enquadramentos widescreen: padrão, mais aberto e mais aproximado.
@@ -134,7 +142,7 @@ do mapa real com a ROM.
 Variáveis de ambiente: `PLAT_HEADLESS=1` roda sem janela (o argumento numérico
 limita os desvios); `PLAT_SHOTS=pasta` e `PLAT_EVERY=n` gravam as telas em PNG;
 `PLAT_KEYS="6300:START,7000:A,9000:T128/82"` aperta botões e toca por quadro;
-`PLAT_LAYOUT=single` inicia no modo de uma tela; o painel inferior cresce enquanto o menu de pausa está aberto; `PLAT_3D_SCALE=2` inicia com
+`PLAT_LAYOUT=dual` inicia no modo de duas telas; `PLAT_3D_SCALE=2` inicia com
 3D em 2x; `PLAT_CAMERA=wide|relaxed|close` escolhe o enquadramento inicial;
 `PLAT_FILTER=linear` inicia com filtragem suave; `PLAT_SAVE_DIR=pasta` substitui a pasta padrão dos saves; `PLAT_SAVE_SLOT=1..4` define o slot inicialmente selecionado no Save Center (padrão: 1); `PLAT_TRACE=1` lista as
 funções executadas; `PLAT_FPS=1` mostra a velocidade.

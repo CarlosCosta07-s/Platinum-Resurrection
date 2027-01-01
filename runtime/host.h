@@ -17,6 +17,8 @@ typedef struct {
 } HostInput;
 extern HostInput host_input;
 int  window_open(void);
+int  window_touch_shown(void);                        /* C / gatilho esquerdo */
+int  window_touch_cursor(unsigned *x, unsigned *y);   /* analógico direito */
 int  window_active(void);
 void window_frame(const uint8_t *rgba);  /* 256x384, as duas telas */
 int  window_save_menu(unsigned initial_slot, unsigned *selected_slot);
