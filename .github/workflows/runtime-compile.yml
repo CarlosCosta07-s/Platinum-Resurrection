@@ -126,9 +126,16 @@ jobs:
             -Ithird_party/eidos/engine/frame \
             runtime/profiler.c tests/test_profiler.c -o build/test-profiler
           ./build/test-profiler
-      - name: Run the port options test
+      - name: Run the port options and configurable bindings tests
         run: |
           mkdir -p build
           gcc -std=gnu11 -Wall -Wextra -Werror \
-            -Iruntime runtime/options.c runtime/settings.c tests/test_options.c -o build/test-options
+            $(pkg-config --cflags sdl2) -Iruntime \
+            runtime/options.c runtime/settings.c runtime/bindings.c tests/test_options.c \
+            $(pkg-config --libs sdl2) -o build/test-options
           (cd build && ./test-options)
+          gcc -std=gnu11 -Wall -Wextra -Werror \
+            $(pkg-config --cflags sdl2) -Iruntime \
+            runtime/bindings.c tests/test_bindings.c \
+            $(pkg-config --libs sdl2) -o build/test-bindings
+          ./build/test-bindings
