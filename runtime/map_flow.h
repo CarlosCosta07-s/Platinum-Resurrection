@@ -12,6 +12,7 @@ typedef enum {
 typedef enum {
     PLAT_MAP_FLOW_UNKNOWN = 0,
     PLAT_MAP_FLOW_CHANGED_MAP,
+    PLAT_MAP_FLOW_REPOSITIONED,
     PLAT_MAP_FLOW_RESTARTED_MAP
 } PlatMapFlowKind;
 
@@ -53,5 +54,6 @@ void plat_map_flow_init(uint32_t field_loop_entry,
 void plat_map_flow_observe(uint32_t pc, uint32_t r0, uint32_t r1,
                            unsigned long frame);
 void plat_map_flow_get_state(PlatMapFlowState *out);
+int plat_map_flow_is_transitioning(void);
 
 #endif

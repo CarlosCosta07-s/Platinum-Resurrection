@@ -108,14 +108,22 @@ static void trace_request(unsigned long frame)
            tracker.pending_location.z, tracker.pending_location.face_direction);
 }
 
+static const char *flow_kind_name(PlatMapFlowKind kind)
+{
+    switch (kind) {
+    case PLAT_MAP_FLOW_CHANGED_MAP: return "map-change";
+    case PLAT_MAP_FLOW_REPOSITIONED: return "same-map-warp";
+    case PLAT_MAP_FLOW_RESTARTED_MAP: return "same-map-resume";
+    default: return "unknown";
+    }
+}
+
 static void trace_complete(unsigned long frame)
 {
     if (!tracker.trace_enabled) return;
 
-    printf("[map-flow] frame=%lu complete kind=%s from=%d to=%d warp=%d x=%d z=%d duration=%lu\n",
-           frame,
-           tracker.state.last_kind == PLAT_MAP_FLOW_CHANGED_MAP
-               ? "map-change" : "same-map-resume",
+    printf("[map-flow] frame=%lu complete kind=%s from=%d to=%d warp=%d x=%d z=%d duration=%lu\\n",
+           frame, flow_kind_name(tracker.state.last_kind),
            tracker.state.from.map_header_id, tracker.state.to.map_header_id,
            tracker.state.to.warp_id, tracker.state.to.x, tracker.state.to.z,
            tracker.state.last_duration_frames);
@@ -167,17 +175,22 @@ static void observe_change_location(uint32_t task, uint32_t next_location,
     destination.z = (int32_t)mem_r32(next_location + 12u);
     destination.face_direction = (int32_t)mem_r32(next_location + 16u);
 
+    /*
+     * FieldTask_ChangeMapByLocation também é usado para reposicionar objetos
+     * sem descarregar o mapa. Só o tratamos como destino de transição quando
+     * FinishMap já colocou este FieldSystem no estado STOPPING.
+     */
+    if (tracker.state.phase != PLAT_MAP_FLOW_STOPPING ||
+        tracker.state.field_system != field_system)
+        return;
+
     tracker.pending_field_system = field_system;
     tracker.pending_location = destination;
     tracker.pending_frame = frame;
     tracker.pending_valid = 1;
     tracker.state.destination_request_count++;
-
-    if (tracker.state.phase != PLAT_MAP_FLOW_IDLE &&
-        tracker.state.field_system == field_system) {
-        tracker.state.to = destination;
-        tracker.state.destination_requested = 1;
-    }
+    tracker.state.to = destination;
+    tracker.state.destination_requested = 1;
 
     trace_request(frame);
 }
@@ -242,9 +255,13 @@ static void complete_if_map_is_running(uint32_t field_system, unsigned long fram
         return;
 
     tracker.state.to = current;
-    tracker.state.last_kind = same_location(&tracker.state.from, &current)
-                                  ? PLAT_MAP_FLOW_RESTARTED_MAP
-                                  : PLAT_MAP_FLOW_CHANGED_MAP;
+    if (tracker.state.from.map_header_id != current.map_header_id) {
+        tracker.state.last_kind = PLAT_MAP_FLOW_CHANGED_MAP;
+    } else if (!same_location(&tracker.state.from, &current)) {
+        tracker.state.last_kind = PLAT_MAP_FLOW_REPOSITIONED;
+    } else {
+        tracker.state.last_kind = PLAT_MAP_FLOW_RESTARTED_MAP;
+    }
     tracker.state.last_duration_frames =
         frame >= tracker.state.started_frame ? frame - tracker.state.started_frame : 0ul;
     tracker.state.completed_count++;
@@ -316,4 +333,9 @@ void plat_map_flow_get_state(PlatMapFlowState *out)
 {
     if (!out) return;
     *out = tracker.state;
+}
+
+int plat_map_flow_is_transitioning(void)
+{
+    return tracker.state.phase != PLAT_MAP_FLOW_IDLE;
 }

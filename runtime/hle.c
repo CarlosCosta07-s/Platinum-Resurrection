@@ -15,6 +15,7 @@
 #include "autorun.h"
 #include "field_control.h"
 #include "interaction_buffer.h"
+#include "map_flow.h"
 #include "hw3d.h"
 
 unsigned long hle_frames;
@@ -244,6 +245,7 @@ static int preempted;           /* o VBlank atual interrompeu código rodando */
  * tela de baixo). Cada entrada dura 8 quadros.
  */
 static unsigned touch_x, touch_y, touching;
+static int suppress_a_until_release;
 
 static void keys_update(unsigned long frame)
 {
@@ -285,12 +287,26 @@ static void keys_update(unsigned long frame)
         const char *buffer_override = getenv("PLAT_INTERACT_BUFFER");
         int interaction_buffer_enabled =
             !buffer_override || strcmp(buffer_override, "0") != 0;
+        int map_transitioning = plat_map_flow_is_transitioning();
+        int gameplay_field_active = field_active && !map_transitioning;
+
+        /*
+         * Não deixe uma tecla A mantida durante o descarregamento do mapa
+         * virar uma interação involuntária assim que o próximo mapa assumir.
+         * O bloqueio termina somente depois da soltura física do botão.
+         */
+        if (map_transitioning && (pressed & 1u)) {
+            suppress_a_until_release = 1;
+        } else if (!map_transitioning && suppress_a_until_release) {
+            if (pressed & 1u) pressed &= (uint16_t)~1u;
+            else suppress_a_until_release = 0;
+        }
 
         pressed = plat_autorun_apply(
-            pressed, plat_setting(PLAT_SET_AUTO_RUN), field_active,
+            pressed, plat_setting(PLAT_SET_AUTO_RUN), gameplay_field_active,
             menu_active, dialog_active, card_active);
         pressed = plat_interaction_buffer_apply(
-            pressed, interaction_buffer_enabled, field_active &&
+            pressed, interaction_buffer_enabled, gameplay_field_active &&
             !menu_active && !dialog_active && !card_active, hle_frames);
     }
     if (plat_options_is_open()) touching = 0;
@@ -449,6 +465,8 @@ static struct { const char *name; void (*fn)(Cpu *); uint32_t addr; } hooks[] = 
 
 void hle_init(void)
 {
+    suppress_a_until_release = 0;
+    plat_interaction_buffer_reset();
     wake_thread = sym_addr("OS_WakeupThread");
     start_overlay = sym_addr("FS_StartOverlay");
     for (size_t i = 0; i < sizeof hooks / sizeof hooks[0]; i++) {
