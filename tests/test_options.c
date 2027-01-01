@@ -98,6 +98,43 @@ int main(void)
     assert(plat_bindings_gamepad(10) == SDL_CONTROLLER_BUTTON_B);
     press(0x002u);                                /* fecha opções */
 
+    /* A aba Comfort oferece corrida automática e ajustes dos dois analógicos. */
+    plat_options_toggle();
+    press(0x100u);                                /* Video -> Comfort */
+    plat_options_view(&v);
+    assert(v.open && v.tabs[v.tab] == PLAT_TAB_COMFORT);
+    assert(v.row_count == 7u);
+    assert(!strcmp(v.values[3], "Off"));
+    assert(!strcmp(v.values[4], "High"));
+    assert(!strcmp(v.values[5], "Medium"));
+    assert(!strcmp(v.values[6], "Normal"));
+
+    press(0x080u);                                /* Auto Run */
+    press(0x080u);                                /* Move Stick Deadzone */
+    press(0x080u);                                /* Touch Stick Deadzone */
+    press(0x080u);                                /* Touch Cursor Speed */
+    press(0x010u);                                /* Very fast */
+    assert(plat_setting(PLAT_SET_CURSOR_SPEED) == 2);
+    press(0x080u);                                /* volta para Turbo Speed */
+    press(0x080u);                                /* Turbo Button */
+    press(0x080u);                                /* Window Unfocused */
+    press(0x080u);                                /* Auto Run */
+    press(0x010u);                                /* liga */
+    assert(plat_setting(PLAT_SET_AUTO_RUN) == 1);
+    press(0x080u);                                /* Move Stick Deadzone */
+    press(0x010u);                                /* Very high */
+    assert(plat_setting(PLAT_SET_STICK_DEADZONE) == 3);
+    press(0x080u);                                /* Touch Stick Deadzone */
+    press(0x010u);                                /* High */
+    assert(plat_setting(PLAT_SET_CURSOR_DEADZONE) == 2);
+    press(0x002u);                                /* fecha e persiste */
+
+    plat_settings_load(".");
+    assert(plat_setting(PLAT_SET_AUTO_RUN) == 1);
+    assert(plat_setting(PLAT_SET_STICK_DEADZONE) == 3);
+    assert(plat_setting(PLAT_SET_CURSOR_DEADZONE) == 2);
+    assert(plat_setting(PLAT_SET_CURSOR_SPEED) == 2);
+
     remove("./settings.cfg");
     remove("./controls.cfg");
     puts("port options test: PASS");
