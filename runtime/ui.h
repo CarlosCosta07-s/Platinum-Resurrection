@@ -20,6 +20,7 @@ typedef struct {
 } PlatLayout;
 
 int plat_ui_single_enabled(void);
+void plat_ui_set_single(int enabled);
 void plat_ui_toggle(void);
 PlatLayout plat_ui_layout(int field, int show_touch);
 

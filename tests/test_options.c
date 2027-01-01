@@ -38,15 +38,26 @@ int main(void)
 
     plat_options_toggle();
     assert(plat_options_is_open());
-    press(0x080u);                                  /* baixo: 3D */
-    press(0x010u);                                  /* direita */
+    plat_options_view(&v);
+    assert(v.tabs[v.tab] == PLAT_TAB_VIDEO && v.row_count == 6u);
+    assert(!strcmp(v.labels[0], "Screen Layout"));
+    assert(!strcmp(v.values[0], "Single screen"));
+    press(0x010u);                                  /* Single -> Dual screen */
+    assert(plat_setting(PLAT_SET_LAYOUT) == 1);
+    press(0x080u);                                  /* Display */
+    press(0x010u);                                  /* Window -> Fullscreen */
+    assert(plat_setting(PLAT_SET_FULLSCREEN) == 1);
+    press(0x080u);                                  /* 3D Resolution */
+    press(0x010u);                                  /* Native -> 2x */
     assert(plat_setting(PLAT_SET_SCALE_3D) == 1);
     plat_options_click(PLAT_OPT_LEFT_X + 200, PLAT_OPT_ROW_Y + 10);
-    assert(plat_setting(PLAT_SET_FULLSCREEN) == 1);
+    assert(plat_setting(PLAT_SET_LAYOUT) == 0);     /* Mouse: Dual -> Single */
     plat_options_click(PLAT_OPT_CLOSE_X + 5, PLAT_OPT_CLOSE_Y + 5);
     assert(!plat_options_is_open());
     plat_settings_load(".");                        /* ficou gravado */
     assert(plat_setting(PLAT_SET_SCALE_3D) == 1);
+    assert(plat_setting(PLAT_SET_FULLSCREEN) == 1);
+    assert(plat_setting(PLAT_SET_LAYOUT) == 0);
 
     /* o botão que fechou não chega ao jogo até ser solto */
     plat_options_toggle();

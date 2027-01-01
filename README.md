@@ -34,15 +34,15 @@ Segue a ideia do modo de uma tela do [eidos](https://github.com/Project-Holon/ei
 - **Fora do campo** e em telas ainda não redesenhadas, as duas telas ficam lado a lado, em escala inteira e sem sobreposição.
 - **Toque no gamepad:** o analógico direito move um cursor e o gatilho direito toca.
 - **Já redesenhados:** tela de título, menu principal (cartão Continue com o save), ficha do treinador, caixa de diálogo do campo, quadro de dados do save, menu de pausa e Bolsa (vistos no jogo), menus de escolha e listas.
-- **Opções para PC:** substituem a tela de opções do jogo (abas Game, Video, Comfort e Controls), funcionam com teclado, controle e mouse e abrem também com **F1** ou o clique do analógico esquerdo. As preferências gerais ficam em `settings.cfg`; os vínculos de teclado e gamepad ficam separados em `controls.cfg`, na mesma pasta de dados. Na aba Controls, selecione uma ação, escolha a coluna de teclado ou gamepad e pressione **A** para capturar o novo vínculo; **Esc** cancela a captura. As atribuições duplicadas são trocadas automaticamente, e os atalhos globais são reservados. A aba Comfort também oferece corrida automática segura no campo, zonas mortas dos dois analógicos e velocidade do cursor de toque configuráveis. Os valores padrão preservam a sensibilidade anterior.
+- **Opções para PC:** substituem a tela de opções do jogo (abas Game, Video, Comfort e Controls), funcionam com teclado, controle e mouse e abrem também com **F1** ou o clique do analógico esquerdo. A aba Video inclui a escolha persistente entre tela única widescreen e duas telas clássicas do DS; As preferências gerais ficam em `settings.cfg`; os vínculos de teclado e gamepad ficam separados em `controls.cfg`, na mesma pasta de dados. Na aba Controls, selecione uma ação, escolha a coluna de teclado ou gamepad e pressione **A** para capturar o novo vínculo; **Esc** cancela a captura. As atribuições duplicadas são trocadas automaticamente, e os atalhos globais são reservados. A aba Comfort também oferece corrida automática segura no campo, zonas mortas dos dois analógicos e velocidade do cursor de toque configuráveis. Os valores padrão preservam a sensibilidade anterior.
 - **Turbo:** **Tab** ou o clique do analógico direito (2x, 3x, 4x ou sem limite).
 - **Arte original:** os ícones do menu e dos itens são lidos da sua ROM em tempo de execução (`runtime/assets.c`); nenhum é gravado no projeto.
 - **Organização:** como no eidos, cada tela é uma "receita" em `runtime/hud/`, sobre um kit comum (`kit.c`).
 - **Falta:** batalha, diálogos fora do campo e placas, botões de toque, equipe, resumo, Pokédex, PC, lojas e a tela inicial de saves. O cartão Continue ainda não mostra a equipe.
 
-`PLAT_LAYOUT=dual` inicia com as duas telas do DS.
+`PLAT_LAYOUT=dual` inicia com as duas telas do DS e prevalece sobre a preferência salva em `settings.cfg` durante essa execução.
 
-- **F10:** alterna entre o layout DS e o widescreen.
+- **F10:** alterna entre o layout DS e o widescreen e salva a preferência em `settings.cfg`.
 - **F9:** alterna entre três enquadramentos widescreen: padrão, mais aberto e mais aproximado.
 - **F7:** alterna a resolução interna do 3D entre nativa e 2x. A opção 2x rasteriza quatro vezes mais pixels e pode reduzir a velocidade em CPUs mais fracas.
 - **F8:** alterna entre filtragem de pixels nítida (nearest) e suave (linear).

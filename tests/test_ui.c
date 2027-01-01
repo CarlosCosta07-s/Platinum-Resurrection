@@ -22,6 +22,10 @@ int main(void)
     memset(bottom, 20, sizeof bottom);
     unsetenv("PLAT_LAYOUT");
     assert(plat_ui_single_enabled());          /* tela única é o padrão */
+    plat_ui_set_single(0);
+    assert(!plat_ui_single_enabled());
+    plat_ui_set_single(1);
+    assert(plat_ui_single_enabled());
     plat_ui_toggle();
     assert(!plat_ui_single_enabled());
 

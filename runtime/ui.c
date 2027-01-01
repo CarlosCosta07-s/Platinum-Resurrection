@@ -21,9 +21,14 @@ int plat_ui_single_enabled(void)
     return single_mode;
 }
 
+void plat_ui_set_single(int enabled)
+{
+    single_mode = enabled ? 1 : 0;
+}
+
 void plat_ui_toggle(void)
 {
-    single_mode = !plat_ui_single_enabled();
+    plat_ui_set_single(!plat_ui_single_enabled());
 }
 
 PlatLayout plat_ui_layout(int field, int show_touch)

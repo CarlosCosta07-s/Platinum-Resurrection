@@ -6,6 +6,7 @@
 - Janela SDL2, teclado, mouse e controles SDL GameController com remapeamento persistente dos 12 comandos DS.
 - Renderizador GX de software, compositor 2D e cache persistente de texturas integrados.
 - Modo widescreen experimental com câmera 16:9, painel de toque e resolução interna 3D opcional em 2x.
+- Seletor persistente de layout gráfico na aba Video: tela única widescreen ou duas telas clássicas; o atalho F10 usa e salva a mesma preferência.
 - Profiling próprio, opcional por variável de ambiente, para medir fases de jogo, GX, geometria, rasterização, 2D, interface e apresentação.
 - Som e execução do ARM7 continuam pendentes; o armazenamento de save está integrado, mas ainda exige validação funcional com uma ROM local.
 

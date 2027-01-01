@@ -4,6 +4,7 @@
 /* Preferências do port (PC), gravadas em settings.cfg na pasta dos saves. */
 typedef enum {
     PLAT_SET_FULLSCREEN,     /* 0/1 */
+    PLAT_SET_LAYOUT,         /* 0 = tela única, 1 = duas telas */
     PLAT_SET_SCALE_3D,       /* 0 = nativa, 1 = 2x */
     PLAT_SET_FILTER,         /* 0 = nítido, 1 = suave */
     PLAT_SET_CAMERA,         /* presets de camera.h */

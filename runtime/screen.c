@@ -78,7 +78,8 @@ static void update_title(void)
 {
     char title[160];
 
-    snprintf(title, sizeof title, "Platinum Resurrection | %s | %s%s",
+    snprintf(title, sizeof title, "Platinum Resurrection | %s | %s | %s%s",
+             plat_ui_single_enabled() ? "tela única" : "duas telas",
              plat_camera_name(), plat_quality_name(),
              linear_filter ? " | filtro suave" : " | pixel nítido");
     if (win != NULL) SDL_SetWindowTitle(win, title);
@@ -190,6 +191,7 @@ static void apply_video_settings(void)
 {
     int want_full = plat_setting(PLAT_SET_FULLSCREEN);
     int want_linear = plat_setting(PLAT_SET_FILTER);
+    int want_single = plat_setting(PLAT_SET_LAYOUT) == 0;
 
     if (want_full != fullscreen) {
         fullscreen = want_full;
@@ -198,6 +200,10 @@ static void apply_video_settings(void)
     if (want_linear != linear_filter) {
         linear_filter = want_linear;
         apply_texture_filter();
+        update_title();
+    }
+    if (want_single != plat_ui_single_enabled()) {
+        plat_ui_set_single(want_single);
         update_title();
     }
 }
@@ -382,8 +388,7 @@ static void events(void)
                 plat_camera_set((unsigned)plat_setting(PLAT_SET_CAMERA));
                 update_title();
             } else if (e.key.keysym.scancode == SDL_SCANCODE_F10 && !e.key.repeat) {
-                plat_ui_toggle();
-                update_title();
+                plat_setting_step(PLAT_SET_LAYOUT, 1);
             } else if (e.key.keysym.scancode == SDL_SCANCODE_C && !e.key.repeat) {
                 touch_shown = !touch_shown;
             } else if (e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) {

@@ -194,8 +194,15 @@ static void load_settings(void)
         plat_setting_override(PLAT_SET_CAMERA, (int)plat_camera_preset());
     if (getenv("PLAT_FILTER"))
         plat_setting_override(PLAT_SET_FILTER, !strcmp(getenv("PLAT_FILTER"), "linear"));
+    if (getenv("PLAT_LAYOUT")) {
+        const char *layout = getenv("PLAT_LAYOUT");
+        int dual = !strcmp(layout, "dual") || !strcmp(layout, "two") ||
+                   !strcmp(layout, "2");
+        plat_setting_override(PLAT_SET_LAYOUT, dual);
+    }
     plat_quality_set((unsigned)plat_setting(PLAT_SET_SCALE_3D) + 1u);
     plat_camera_set((unsigned)plat_setting(PLAT_SET_CAMERA));
+    plat_ui_set_single(plat_setting(PLAT_SET_LAYOUT) == 0);
 }
 
 static int initial_save_slot(unsigned *slot)

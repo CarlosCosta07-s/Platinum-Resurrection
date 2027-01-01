@@ -45,6 +45,9 @@ static const char *const GAME_VALUES[5][3] = {
 
 static const struct { PlatSetting setting; const char *label, *help, *values[4]; }
 VIDEO_ROWS[] = {
+    {PLAT_SET_LAYOUT, "Screen Layout",
+     "Use the modern single-screen widescreen view or the classic Nintendo DS dual-screen layout. Shortcut: F10.",
+     {"Single screen", "Dual screen"}},
     {PLAT_SET_FULLSCREEN, "Display", "Play in a window or fill the screen. Shortcut: F11.",
      {"Window", "Fullscreen"}},
     {PLAT_SET_SCALE_3D, "3D Resolution", "2x renders four times more pixels. Shortcut: F7.",
