@@ -3,6 +3,7 @@
 *.zip
 *.zip.*
 *.sav
+*.prsave*
 /extract/
 /generated/
 /build/
