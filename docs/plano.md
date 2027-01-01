@@ -3,11 +3,24 @@
 ## Estado atual
 
 - Port nativo por recompilação estática; todo o trabalho permanece na branch `main`.
-- Janela SDL2, teclado, mouse e controles compatíveis com SDL GameController.
+- Janela SDL2, teclado, mouse e controles SDL GameController com remapeamento persistente dos 12 comandos DS.
 - Renderizador GX de software, compositor 2D e cache persistente de texturas integrados.
 - Modo widescreen experimental com câmera 16:9, painel de toque e resolução interna 3D opcional em 2x.
 - Profiling próprio, opcional por variável de ambiente, para medir fases de jogo, GX, geometria, rasterização, 2D, interface e apresentação.
-- Som, save e execução do ARM7 continuam pendentes.
+- Som e execução do ARM7 continuam pendentes; o armazenamento de save está integrado, mas ainda exige validação funcional com uma ROM local.
+
+## Controles configuráveis
+
+A aba **Controls** das opções do port agora oferece remapeamento de teclado e gamepad para os doze comandos lógicos do DS (A, B, Select, Start, direções, L, R, X e Y).
+
+- Os valores padrão preservam o mapeamento anterior: teclado X/Z, setas, Enter, Backspace/Shift direito, W/Q e S/A; gamepad A/B, direcional, Start/Back, ombros, X e Y.
+- A troca é feita por captura: selecione a ação, escolha a coluna Keyboard ou Gamepad e pressione A; Esc cancela a captura.
+- Quando um vínculo já pertence a outra ação, os dois são trocados para evitar comandos duplicados.
+- Atalhos globais como Esc, Tab, C, F1 e F7–F11 são reservados e não podem ser atribuídos como botões de jogo.
+- A configuração é armazenada em `controls.cfg`, separada de `settings.cfg`, na pasta de preferências do aplicativo. Isso mantém as opções gráficas e o armazenamento de saves independentes.
+- O teste `tests/test_bindings.c` cobre padrões, trocas, rejeição de teclas reservadas, rótulos e persistência; `tests/test_options.c` cobre o fluxo de captura pela tela de opções.
+
+O mecanismo altera somente a conversão de entrada do host para os bits de botão do DS. Não modifica as rotinas de entrada recompiladas do jogo, os callbacks de menu nem os dados da ROM. Os analógicos e o cursor de toque mantêm seus comportamentos próprios.
 
 ## Desempenho, qualidade e câmera
 
@@ -53,7 +66,7 @@ A integração usa `g3d_hw_set_scale` e `g2d_hw_render_dsmem_scaled`, que mantê
 5. **Compatibilidade de PC:** validar redimensionamento, fullscreen, proporções 16:9/16:10/21:9, limites de FPS e controles em Windows e Linux.
 6. **Infraestrutura de jogo:** continuar o trabalho independente de som, save, ARM7 e compatibilidade de cenas.
 
-A implementação específica dos menus de uma tela e das receitas de cena de Pokémon Platinum permanece uma trilha separada; a prioridade deste plano é renderização, câmera, desempenho, controles e estabilidade do port.
+A implementação específica dos menus de uma tela e das receitas de cena de Pokémon Platinum permanece uma trilha separada; a prioridade deste plano é renderização, câmera, desempenho, evolução do conforto e estabilidade do port. O remapeamento básico de controles já está implementado; zonas mortas, sensibilidade dos analógicos e remapeamento de atalhos globais continuam fora desta etapa.
 
 ## Sistema de save nativo
 
@@ -111,6 +124,8 @@ cc -std=c11 -Wall -Wextra -Werror -Iruntime runtime/ui.c tests/test_ui.c -o test
 ./test_ui
 cc -std=gnu11 -Wall -Wextra -Werror -Iruntime -Ithird_party/eidos/sdk -Ithird_party/eidos/engine/g3d runtime/quality.c runtime/camera.c tests/test_runtime_options.c -o test_runtime_options
 ./test_runtime_options
+cc -std=gnu11 -Wall -Wextra -Werror $(pkg-config --cflags sdl2) -Iruntime runtime/bindings.c tests/test_bindings.c $(pkg-config --libs sdl2) -o test_bindings
+./test_bindings
 ```
 
 Os testes sintéticos validam composição e presets; eles não substituem o teste visual do jogo com uma ROM fornecida localmente.
