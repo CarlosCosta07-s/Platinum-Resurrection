@@ -84,7 +84,7 @@ A integração usa `g3d_hw_set_scale` e `g2d_hw_render_dsmem_scaled`, que mantê
 6. **Compatibilidade de PC:** validar redimensionamento, fullscreen, proporções 16:9/16:10/21:9, limites de FPS e controles em Windows e Linux.
 7. **Infraestrutura de jogo:** continuar o trabalho independente de som, save, ARM7 e compatibilidade de cenas.
 
-A implementação específica dos menus de uma tela e das receitas de cena de Pokémon Platinum permanece uma trilha separada; a prioridade deste plano é renderização, câmera, desempenho, evolução do conforto e estabilidade do port. O remapeamento básico de controles já está implementado; zonas mortas, sensibilidade dos analógicos e remapeamento de atalhos globais continuam fora desta etapa.
+A implementação específica dos menus de uma tela e das receitas de cena de Pokémon Platinum permanece uma trilha separada; a trilha de áudio nativo está detalhada em `docs/audio.md` e progride em paralelo. O remapeamento básico de controles já está implementado; zonas mortas, sensibilidade dos analógicos e remapeamento de atalhos globais continuam fora desta etapa.
 
 ## Sistema de save nativo
 

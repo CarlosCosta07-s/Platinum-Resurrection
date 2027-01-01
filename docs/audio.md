@@ -41,9 +41,8 @@ O áudio não executará o ARM7 como uma segunda CPU. O runtime deverá interpre
 
 ## Próximas etapas
 
-1. Mapear na decompilação pret/pokeplatinum as chamadas NNS_Snd e o formato exato das listas PXI enviadas em canal 7.
-2. Completar o player SSEQ com os opcodes de loop/variáveis usados em Platinum e conectar os eventos de nota ao resolvedor SBNK/SWAR e às vozes do mixer.
-3. Ligar o player SSEQ ao resolvedor SBNK/SWAR e ao mixer de 16 vozes, incluindo os envelopes e os comandos de canal usados por Platinum.
-4. Substituir a simulação de término de PXI por comandos realmente enfileirados e concluídos pelo driver nativo.
-5. Integrar SDL2 Queue Audio, sincronização, pause/resume, volume e diagnóstico de underruns.
-6. Comparar músicas e efeitos contra referências do mesmo jogo em ROM fornecida localmente.
+1. Mapear e validar na decompilação pret/pokeplatinum as estruturas, IDs e argumentos exatos das listas PXI usadas pelo jogo.
+2. Completar os opcodes SSEQ de loop/variáveis usados por Platinum e ligar eventos de nota a SBNK/SWAR e às 16 vozes do mixer.
+3. Substituir a simulação PXI por um driver nativo que percorra listas de comandos com limites, validação de memória e conclusão compartilhada.
+4. Integrar SDL2 Queue Audio com sincronização, pause/resume, volume e diagnóstico de underruns.
+5. Comparar músicas, efeitos e sincronização contra referências do mesmo jogo em uma ROM fornecida localmente.
