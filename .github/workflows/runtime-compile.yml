@@ -156,3 +156,9 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Werror -Iruntime \
             runtime/interaction_buffer.c tests/test_interaction_buffer.c -o build/test-interaction-buffer
           ./build/test-interaction-buffer
+
+      - name: Verify original field script lifecycle observer
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -Iruntime \
+            runtime/field_events.c tests/test_field_events.c -o build/test-field-events
+          ./build/test-field-events
