@@ -49,6 +49,11 @@ int plat_dialog_read(PlatDialog *out)
     return current && read_window(current, out);
 }
 
+int plat_dialog_is_open(void)
+{
+    return current != 0u;
+}
+
 int plat_dialog_read_save_info(PlatDialog *out)
 {
     if (!info_object || !in_ram(info_object, SAVE_INFO_WINDOW_PTR + 4u)) return 0;
