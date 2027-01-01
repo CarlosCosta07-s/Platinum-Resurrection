@@ -286,7 +286,7 @@ void plat_options_click(int x, int y)
     if (control_capture) return;
     if (current_tab() == PLAT_TAB_CONTROLS) {
         for (unsigned i = 0; i < PLAT_OPT_CONTROL_ROWS; i++) {
-            int cy = PLAT_OPT_ROW_Y + 54 + (int)i * 31;
+            int cy = PLAT_OPT_ROW_Y + 62 + (int)i * 31;
             if (inside(x, y, 75, cy - 4, 1130, 28)) {
                 row = i;
                 if (inside(x, y, 315, cy - 5, 300, 28))
