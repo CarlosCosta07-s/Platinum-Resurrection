@@ -15,6 +15,7 @@
 #include "options.h"
 #include "settings.h"
 #include "save_menu.h"
+#include "bindings.h"
 
 HostInput host_input;
 
@@ -24,21 +25,13 @@ static SDL_Texture *tex;
 static SDL_GameController *controller;
 static int fast, fullscreen, mouse_down;
 static int linear_filter;
+static int ignored_scancode = SDL_SCANCODE_UNKNOWN;
+static int ignored_gamepad_button = -1;
 /* Toque pelo gamepad: cursor no analógico direito, toca com o gatilho direito. */
 static int touch_shown, cursor_frames, trigger_left_down, pad_touching;
 static int cursor_x = 128 * 256, cursor_y = 96 * 256;   /* DS em ponto fixo 8.8 */
 static int texture_w = 256, texture_h = 384;
 static int touch_left, touch_top = 192, touch_width = 256, touch_height = 192;
-
-/* na ordem dos bits do DS: A B SELECT START dir. esq. cima baixo R L X Y */
-static const SDL_Scancode keys[12][2] = {
-    { SDL_SCANCODE_X, 0 }, { SDL_SCANCODE_Z, 0 },
-    { SDL_SCANCODE_BACKSPACE, SDL_SCANCODE_RSHIFT }, { SDL_SCANCODE_RETURN, 0 },
-    { SDL_SCANCODE_RIGHT, 0 }, { SDL_SCANCODE_LEFT, 0 },
-    { SDL_SCANCODE_UP, 0 }, { SDL_SCANCODE_DOWN, 0 },
-    { SDL_SCANCODE_W, 0 }, { SDL_SCANCODE_Q, 0 },
-    { SDL_SCANCODE_S, 0 }, { SDL_SCANCODE_A, 0 },
-};
 
 /*
  * Mantém escala inteira sempre que há espaço; quando a resolução interna
@@ -221,22 +214,17 @@ static void controller_keys(uint16_t *mask)
     Sint16 lx, ly;
 
     if (controller == NULL) return;
+    if (ignored_gamepad_button >= 0 &&
+        !SDL_GameControllerGetButton(controller,
+            (SDL_GameControllerButton)ignored_gamepad_button))
+        ignored_gamepad_button = -1;
 
-#define PAD_KEY(button, bit) \
-    do { if (SDL_GameControllerGetButton(controller, button)) *mask |= (uint16_t)(1u << (bit)); } while (0)
-    PAD_KEY(SDL_CONTROLLER_BUTTON_A, 0);
-    PAD_KEY(SDL_CONTROLLER_BUTTON_B, 1);
-    PAD_KEY(SDL_CONTROLLER_BUTTON_BACK, 2);
-    PAD_KEY(SDL_CONTROLLER_BUTTON_START, 3);
-    PAD_KEY(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 4);
-    PAD_KEY(SDL_CONTROLLER_BUTTON_DPAD_LEFT, 5);
-    PAD_KEY(SDL_CONTROLLER_BUTTON_DPAD_UP, 6);
-    PAD_KEY(SDL_CONTROLLER_BUTTON_DPAD_DOWN, 7);
-    PAD_KEY(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, 8);
-    PAD_KEY(SDL_CONTROLLER_BUTTON_LEFTSHOULDER, 9);
-    PAD_KEY(SDL_CONTROLLER_BUTTON_X, 10);
-    PAD_KEY(SDL_CONTROLLER_BUTTON_Y, 11);
-#undef PAD_KEY
+    for (unsigned action = 0; action < PLAT_BINDING_ACTION_COUNT; action++) {
+        int button = plat_bindings_gamepad(action);
+        if (button >= 0 && button != ignored_gamepad_button &&
+            SDL_GameControllerGetButton(controller, (SDL_GameControllerButton)button))
+            *mask |= (uint16_t)(1u << action);
+    }
 
     /* Analógico esquerdo também movimenta o personagem. */
     lx = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX);
@@ -322,6 +310,11 @@ static void events(void)
             }
             break;
         case SDL_CONTROLLERBUTTONDOWN:
+            if (plat_options_capture_active()) {
+                if (plat_options_capture_gamepad(e.cbutton.button))
+                    ignored_gamepad_button = e.cbutton.button;
+                break;
+            }
             if (e.cbutton.button == SDL_CONTROLLER_BUTTON_LEFTSTICK &&
                 plat_ui_single_enabled())
                 plat_options_toggle();
@@ -329,6 +322,15 @@ static void events(void)
                 turbo_press();
             break;
         case SDL_KEYDOWN:
+            if (plat_options_capture_active()) {
+                if (e.key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
+                    plat_options_capture_cancel();
+                } else if (!e.key.repeat &&
+                           plat_options_capture_keyboard(e.key.keysym.scancode)) {
+                    ignored_scancode = e.key.keysym.scancode;
+                }
+                break;
+            }
             if (e.key.keysym.scancode == SDL_SCANCODE_F1 && !e.key.repeat &&
                 plat_ui_single_enabled())
                 plat_options_toggle();
@@ -378,9 +380,18 @@ static void events(void)
     {
         const Uint8 *state = SDL_GetKeyboardState(NULL);
         host_input.keys = 0;
-        for (int i = 0; i < 12; i++) {
-            if (state[keys[i][0]] || (keys[i][1] && state[keys[i][1]]))
-                host_input.keys |= (uint16_t)(1u << i);
+        if (ignored_scancode != SDL_SCANCODE_UNKNOWN &&
+            !state[ignored_scancode])
+            ignored_scancode = SDL_SCANCODE_UNKNOWN;
+        for (unsigned action = 0; action < PLAT_BINDING_ACTION_COUNT; action++) {
+            for (unsigned slot = 0; slot < 2; slot++) {
+                int scancode = plat_bindings_keyboard(action, slot);
+                if (scancode != SDL_SCANCODE_UNKNOWN &&
+                    scancode != ignored_scancode && state[scancode]) {
+                    host_input.keys |= (uint16_t)(1u << action);
+                    break;
+                }
+            }
         }
         controller_keys(&host_input.keys);
         controller_touch();
