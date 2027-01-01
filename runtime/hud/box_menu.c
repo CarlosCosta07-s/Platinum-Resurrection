@@ -46,7 +46,8 @@ void recipe_box_menu(const PlatView *v, const PlatLayout *l)
     if (x + w > W) x = W - w;
     if (y + h > H) y = H - h;
 
-    round_rect(x, y, w, h, 18, CHARCOAL, 255);
+    plate(x, y, w, h, 14, PLATINUM, SLATE, 255);
+    plate(x + 2, y + 2, w - 4, h - 4, 13, CHARCOAL, INK, 255);
     cell_w = (w - 24) / (int)columns;
     for (unsigned i = 0; i < v->count; i++) {
         int cx = x + 12 + (int)(i / rows) * cell_w;

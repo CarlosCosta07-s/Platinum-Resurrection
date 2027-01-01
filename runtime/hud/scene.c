@@ -59,47 +59,54 @@ static void title(const PlatScene *s)
     backdrop_blit(s, 220, 0);
     logo_blit(s->logo, 16, 36, 3, 1);
     if (s->press_start) {
-        round_rect(232, 564, 336, 68, 34, INK, 225);
-        medal(270, 598, 20, GOLD, "A", &FONT_BODY);
-        text(&FONT_BODY, 306, 598 - FONT_BODY.line / 2, "PRESS START", CREAM, 0);
+        panel(228, 566, 344, 64, 236);
+        diamond(272, 599, 19, GOLD, 255);
+        centered(&FONT_SMALL, 272, 598, "A", INK);
+        text(&FONT_BODY, 312, 598 - FONT_BODY.line / 2, "PRESS START", WHITE, 0);
+        diamond(548, 599, 6, CRIMSON, 255);
     }
     text(&FONT_SMALL, 40, H - 40, "Developed by GAME FREAK inc.", MUTED, 0);
 }
 
-static void info(int x, int y, const char *label, const char *value, Rgb l, Rgb v)
+static void info(int x, int y, const char *label, const char *value)
 {
-    text(&FONT_SMALL, x, y, label, l, 0);
-    text(&FONT_BODY, x, y + 24, value, v, 0);
+    text(&FONT_SMALL, x, y, label, MUTED, 0);
+    text(&FONT_BODY, x, y + 24, value, WHITE, 0);
 }
 
 static void continue_card(const PlatScene *s, int x, int y, int w, int on)
 {
-    Rgb base = on ? CREAM : CHARCOAL, strong = on ? INK : WHITE,
-        soft = on ? SLATE : MUTED,
-        accent = s->female ? (Rgb){214, 98, 130} : (Rgb){74, 128, 204};
+    Rgb accent = s->female ? (Rgb){196, 66, 112} : (Rgb){52, 102, 184},
+        deep = s->female ? (Rgb){104, 30, 66} : (Rgb){26, 48, 100};
     char value[40];
 
-    round_rect(x, y, w, 236, 18, base, on ? 255u : 218u);
-    round_rect(x + 20, y + 22, 8, 46, 4, accent, 255);
-    text(&FONT_TITLE, x + 44, y + 18, "Continue", strong, 0);
-    text(&FONT_TITLE, x + w - 28 - text_width(&FONT_TITLE, s->name), y + 18,
-         s->name, accent, 0);
-    rect(x + 24, y + 82, w - 48, 2, soft, 90);
+    if (on) {                                   /* moldura de foco */
+        plate(x - 6, y - 6, w + 12, 248, 26, GOLD, CRIMSON, 255);
+    }
+    panel(x, y, w, 236, 248);
+    plate(x + 2, y + 2, w - 4, 72, 21, accent, deep, on ? 255u : 190u);
+    rect(x + 2, y + 74, w - 4, 2, PLATINUM, 220);
+    diamond(x + 40, y + 38, 12, on ? GOLD : PLATINUM, 255);
+    text(&FONT_TITLE, x + 66, y + 38 - FONT_TITLE.line / 2, "Continue", WHITE, 0);
+    text(&FONT_TITLE, x + w - 30 - text_width(&FONT_TITLE, s->name),
+         y + 38 - FONT_TITLE.line / 2, s->name, WHITE, 0);
 
     snprintf(value, sizeof value, "%u:%02u", s->hours, s->minutes);
-    info(x + 28, y + 96, "PLAY TIME", value, soft, strong);
-    if (s->pokedex) {
-        snprintf(value, sizeof value, "%u seen", s->seen);
-        info(x + 220, y + 96, "POK\xe9" "DEX", value, soft, strong);
-    }
+    info(x + 30, y + 90, "PLAY TIME", value);
+    rect(x + 196, y + 94, 2, 48, SLATE, 255);
+    if (s->pokedex) snprintf(value, sizeof value, "%u seen", s->seen);
+    else snprintf(value, sizeof value, "---");
+    info(x + 222, y + 90, "POK\xe9" "DEX", value);
+    rect(x + 388, y + 94, 2, 48, SLATE, 255);
     snprintf(value, sizeof value, "$%u", s->money);
-    info(x + 412, y + 96, "MONEY", value, soft, strong);
+    info(x + 414, y + 90, "MONEY", value);
 
-    text(&FONT_SMALL, x + 28, y + 164, "BADGES", soft, 0);
+    rect(x + 24, y + 154, w - 48, 1, SLATE, 255);
+    text(&FONT_SMALL, x + 30, y + 184, "BADGES", MUTED, 0);
     for (unsigned i = 0; i < 8u; i++) {
-        int cx = x + 42 + (int)i * 40;
-        disc(cx, y + 206, 13, soft, i < s->badges ? 255u : 70u);
-        if (i < s->badges) disc(cx, y + 206, 9, GOLD, 255);
+        int cx = x + 160 + (int)i * 52, got = i < s->badges;
+        diamond(cx, y + 196, 20, got ? GOLD : SLATE, 255);
+        diamond(cx, y + 196, 15, got ? (Rgb){255, 226, 140} : INK, 255);
     }
 }
 
@@ -110,36 +117,48 @@ static void main_menu(const PlatScene *s)
         "Migrate from GBA", "Connect to Wii", "Nintendo WFC Settings",
         "Wii Message Settings"
     };
-    const int x = 64, w = 600;
+    /* ícones originais do menu do jogo: Pokédex, ficha, opções... */
+    static const uint8_t art_id[PLAT_MAIN_MENU_OPTIONS] = {3, 3, 2, 1, 1, 5, 5, 5};
+    const int x = 72, w = 600;
     int height = 0, y;
 
-    backdrop_blit(s, 300, 120);
-    logo_blit(s->logo, 736, 24, 2, 1);
+    backdrop_blit(s, 330, 190);
+    /* estilhaços sobre o Giratina escurecido */
+    for (int yy = 0; yy < H; yy++) {
+        int edge = 760 - yy / 4;
+        rect(0, yy, edge, 1, INK, 170);
+        rect(edge, yy, 3, 1, PLATINUM, 150);
+        rect(edge + 9, yy, 2, 1, GOLD, 150);
+    }
+    logo_blit(s->logo, 744, 28, 2, 1);
 
     for (unsigned i = 0; i < PLAT_MAIN_MENU_OPTIONS; i++)
-        if (s->shown[i]) height += i == 0u ? 248 : 62;
-    y = (H - 56 - height) / 2;
-    if (y < 16) y = 16;
+        if (s->shown[i]) height += i == 0u ? 256 : 66;
+    y = (H - 60 - height) / 2;
+    if (y < 14) y = 14;
 
     for (unsigned i = 0; i < PLAT_MAIN_MENU_OPTIONS; i++) {
         int on = s->focused == i;
+        const PlatIcon *art;
 
         if (!s->shown[i]) continue;
         if (i == 0u) {
             continue_card(s, x, y, w, on);
-            y += 248;
+            y += 256;
             continue;
         }
-        if (on) brush(x - 8, y, w + 40, 54);
-        else round_rect(x, y, w, 54, 14, CHARCOAL, 205);
-        disc(x + 30, y + 27, 7, on ? INK : GOLD, 255);
-        text(&FONT_BODY, x + 56, y + 27 - FONT_BODY.line / 2, labels[i],
-             on ? INK : WHITE, w - 80);
-        y += 62;
+        if (on) brush(x - 8, y, w + 40, 58);   /* o ícone colorido marca a linha */
+        else panel(x, y, w, 58, 232);
+        disc(x + 50, y + 29, 23, on ? CHARCOAL : SLATE, 255);
+        art = plat_assets_menu_icon(art_id[i], on);
+        if (art) icon(art, x + 50, y + 29, 2);
+        text(&FONT_BODY, x + 92, y + 29 - FONT_BODY.line / 2, labels[i],
+             on ? INK : WHITE, w - 120);
+        y += 66;
     }
 
-    rect(0, H - 56, W, 56, INK, 225);
-    hint(hint(64, H - 45, "A", "Select"), H - 45, "B", "Back");
+    footer();
+    hint(hint(x, H - 46, "A", "Select"), H - 46, "B", "Back");
 }
 
 void plat_hud_draw_scene(uint8_t *canvas, const PlatScene *scene)

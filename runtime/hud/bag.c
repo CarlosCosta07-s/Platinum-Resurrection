@@ -31,16 +31,18 @@ void recipe_bag(const PlatView *v, const uint8_t *top, unsigned scale)
     char label[64], amount[16];
     int hx;
 
-    rect(0, 0, W, H, CHARCOAL, 255);
-    text(&FONT_TITLE, 50, 20, "Bag", WHITE, 0);
-    text(&FONT_BODY, 160, 34, POCKET_NAMES[pocket], GOLD, 0);
+    backdrop();
+    heading(50, 16, "Bag", 1180);
+    text(&FONT_BODY, 170, 30, POCKET_NAMES[pocket], GOLD, 0);
 
     for (unsigned i = 0; i < v->pocket_count; i++) {
         unsigned type = v->pockets[i] & 7u;
         int tx = 50 + (int)i * tab_w;
         int on = type == v->pocket;
 
-        round_rect(tx, 92, tab_w - 8, 44, 22, on ? CREAM : SLATE, 255);
+        plate(tx, 92, tab_w - 8, 44, 12, on ? WHITE : SLATE,
+              on ? PLATINUM : CHARCOAL, 255);
+        if (on) rect(tx + 12, 138, tab_w - 32, 4, GOLD, 255);
         centered(&FONT_SMALL, tx + (tab_w - 8) / 2, 114, POCKET_NAMES[type],
                  on ? INK : WHITE);
     }
@@ -51,7 +53,7 @@ void recipe_bag(const PlatView *v, const uint8_t *top, unsigned scale)
 
         if (y + row_h > 660) break;
         if (selected) brush(50, y + 2, 650, row_h - 4);
-        else if (!v->headers[i]) rect(62, y + row_h - 2, 600, 1, SLATE, 255);
+        else if (!v->headers[i]) rect(62, y + row_h - 2, 600, 1, SLATE, 180);
         item_label(v, i, label, sizeof label);
         if (v->icon_member[i])
             icon(plat_assets_item_icon(v->icon_member[i], v->palette_member[i]),
@@ -66,12 +68,15 @@ void recipe_bag(const PlatView *v, const uint8_t *top, unsigned scale)
         }
     }
 
-    round_rect(730, 160, 500, 500, 24, SLATE, 150);
+    panel(730, 160, 500, 492, 235);
     if (v->cursor < v->count && !v->headers[v->cursor]) {
-        disc(980, 260, 76, CHARCOAL, 255);
+        diamond(980, 260, 88, PLATINUM, 255);
+        diamond(980, 260, 85, CHARCOAL, 255);
         if (v->icon_member[v->cursor])
             icon(plat_assets_item_icon(v->icon_member[v->cursor],
                                        v->palette_member[v->cursor]), 980, 260, 4);
+        else
+            icon(plat_assets_menu_icon(2u, 1), 980, 260, 4);   /* fechar */
         centered(&FONT_TITLE, 980, 372, v->labels[v->cursor], WHITE);
         if (shows_quantity(v, v->cursor)) {
             snprintf(amount, sizeof amount, "In bag: %u", v->quantities[v->cursor]);
@@ -93,6 +98,7 @@ void recipe_bag(const PlatView *v, const uint8_t *top, unsigned scale)
             }
         }
     }
+    footer();
     hx = hint(50, H - 48, "L", "");
     hx = hint(hx - 20, H - 48, "R", "Pocket");
     hx = hint(hx, H - 48, "A", "Select");

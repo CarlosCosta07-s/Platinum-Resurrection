@@ -13,8 +13,8 @@ static void draw_save_slots(void)
     const int x = 340, y = 96;
     unsigned active = save_compat_active_slot();
 
-    round_rect(x, y, 420, 440, 18, CHARCOAL, 228);
-    text(&FONT_TITLE, x + 28, y + 16, "Save data", WHITE, 0);
+    panel(x, y, 420, 440, 244);
+    heading(x + 28, y + 14, "Save data", 364);
     for (unsigned i = 0; i <= SAVE_STORE_MANUAL_SLOT_COUNT; i++) {
         SaveStoreSlot slot = i < SAVE_STORE_MANUAL_SLOT_COUNT
                              ? (SaveStoreSlot)i : SAVE_STORE_AUTOSAVE;
@@ -33,11 +33,11 @@ static void draw_save_slots(void)
             snprintf(name, sizeof name, "Slot %u", i + 1u);
         else
             snprintf(name, sizeof name, "Autosave");
-        if (is_active) round_rect(x + 16, row, 388, 52, 10, CREAM, 255);
-        else round_rect(x + 16, row, 388, 52, 10, SLATE, 200);
-        text(&FONT_BODY, x + 34, row + 26 - FONT_BODY.line / 2, name,
+        if (is_active) brush(x + 16, row, 388, 52);
+        else plate(x + 16, row, 388, 52, 12, SLATE, CHARCOAL, 220);
+        text(&FONT_BODY, x + 44, row + 26 - FONT_BODY.line / 2, name,
              is_active ? INK : WHITE, 0);
-        text(&FONT_SMALL, x + 386 - text_width(&FONT_SMALL, status),
+        text(&FONT_SMALL, x + 360 - text_width(&FONT_SMALL, status),
              row + 26 - FONT_SMALL.line / 2, status, is_active ? INK : MUTED, 0);
     }
 }
@@ -50,9 +50,15 @@ void recipe_pause(const PlatView *v)
     rect(0, 0, W, H, (Rgb){0, 0, 0}, 80);   /* o mundo recua atrás do menu */
     /* Borda esquerda inclinada; cobre a janela original (x >= 800). */
     for (int y = 0; y < H; y++)
-        rect(x + (H - y) / 28, y, W - x, 1, CHARCOAL, 255);
-    text(&FONT_TITLE, x + 66, 30, "Menu", WHITE, 0);
-    rect(x + 66, 92, 80, 4, GOLD, 255);
+    {
+        int edge = x + (H - y) / 28;
+        Rgb c = {(uint8_t)(34 - y * 17 / H), (uint8_t)(31 - y * 14 / H),
+                 (uint8_t)(52 - y * 26 / H)};
+        rect(edge, y, W - edge, 1, c, 255);
+        rect(edge, y, 3, 1, PLATINUM, 255);
+        rect(edge + 7, y, 2, 1, GOLD, 200);
+    }
+    heading(x + 66, 24, "Menu", 420);
     for (unsigned i = 0; i < v->count; i++) {
         int y = 118 + (int)i * 70;
         int selected = i == v->cursor;

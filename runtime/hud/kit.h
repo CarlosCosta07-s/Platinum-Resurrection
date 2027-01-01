@@ -14,16 +14,34 @@
 
 typedef struct { uint8_t r, g, b; } Rgb;
 
-static const Rgb __attribute__((unused)) INK = {33, 34, 38}, CHARCOAL = {28, 31, 37},
-                 SLATE = {58, 63, 72}, CREAM = {238, 232, 210},
-                 WHITE = {246, 246, 242}, MUTED = {166, 170, 176},
-                 GOLD = {214, 180, 98};
+/*
+ * Paleta "Platinum": obsidiana do Mundo Distorcido, platina nas bordas e na
+ * seleção, ouro e carmim do Giratina nos destaques.
+ */
+static const Rgb __attribute__((unused)) INK = {17, 17, 26}, CHARCOAL = {28, 29, 42},
+                 SLATE = {66, 70, 92}, CREAM = {232, 234, 242},
+                 WHITE = {246, 247, 250}, MUTED = {164, 168, 190},
+                 GOLD = {236, 194, 78}, CRIMSON = {186, 40, 58},
+                 PLATINUM = {186, 192, 210}, VIOLET = {72, 58, 112};
 
 void kit_target(uint8_t *canvas);
 void rect(int x, int y, int w, int h, Rgb c, unsigned a);
 void round_rect(int x, int y, int w, int h, int r, Rgb c, unsigned a);
 void disc(int cx, int cy, int r, Rgb c, unsigned a);
+/* Placa com cantos chanfrados (superior esquerdo e inferior direito). */
+void plate(int x, int y, int w, int h, int cut, Rgb top, Rgb bottom, unsigned a);
+/* Painel padrão: sombra, filete de platina e fundo em degradê. */
+void panel(int x, int y, int w, int h, unsigned a);
+/* Faixa de seleção em platina, com marca dourada e cauda carmim. */
 void brush(int x, int y, int w, int h);
+/* Losango (marcadores e espaços de insígnia). */
+void diamond(int cx, int cy, int r, Rgb c, unsigned a);
+/* Fundo das telas cheias: degradê com estilhaços do Mundo Distorcido. */
+void backdrop(void);
+/* Título de tela com filetes. */
+void heading(int x, int y, const char *title, int rule_w);
+/* Barra de rodapé onde ficam as dicas de botão. */
+void footer(void);
 int text_width(const FontFace *f, const char *s);
 void text(const FontFace *f, int x, int y, const char *s, Rgb c, int max_w);
 void centered(const FontFace *f, int cx, int cy, const char *s, Rgb c);
