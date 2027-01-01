@@ -171,7 +171,7 @@ int plat_audio_mixer_start_voice(PlatAudioMixer *mixer, unsigned voice_index,
     if (mixer == NULL || params == NULL ||
         voice_index >= PLAT_AUDIO_VOICE_COUNT || samples == NULL ||
         sample_count == 0u || sample_count > MAX_SOURCE_SAMPLES ||
-        source_rate == 0u || source_rate > 192000u || mixer->output_rate == 0u ||
+        source_rate == 0u || mixer->output_rate == 0u ||
         (loop_enabled && loop_start >= sample_count) ||
         params->volume > 127u || params->pan > 127u ||
         params->sustain > 127u || params->pitch_semitones < -48 ||
