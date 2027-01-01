@@ -18,6 +18,7 @@ int plat_dialog_read_save_info(PlatDialog *out);
 void plat_dialog_observe(uint32_t pc, uint32_t window);
 /* 1 se há uma caixa aberta, com o conteúdo atual em *out. */
 int plat_dialog_read(PlatDialog *out);
+int plat_dialog_is_open(void);
 void plat_dialog_reset(void);
 
 #endif
