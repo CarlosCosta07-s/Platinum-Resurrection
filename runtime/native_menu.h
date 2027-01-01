@@ -61,6 +61,9 @@ typedef struct {
 } PlatView;
 void plat_native_menu_view(PlatView *view);
 
+/* Charmap do jogo para Latin-1 (espaço quando não há equivalente). */
+char plat_decode_char(uint16_t code);
+
 /* sItemArchiveIDs: {dados, ícone, paleta, gen3} por item. */
 void plat_native_menu_set_item_table(uint32_t table);
 

@@ -171,7 +171,7 @@ void plat_native_menu_init(uint32_t entry, uint32_t menu_process_entry,
 
 
 /* Códigos de tools/msgenc/charmap.txt (pret/pokeplatinum). */
-static char decode_menu_char(uint16_t code)
+char plat_decode_char(uint16_t code)
 {
     if (code >= 0x121u && code <= 0x12Au) return (char)('0' + (code - 0x121u));
     if (code >= 0x12Bu && code <= 0x144u) return (char)('A' + (code - 0x12Bu));
@@ -214,7 +214,7 @@ static int read_menu_string(uint32_t address, char *out, unsigned capacity)
         uint16_t code = mem_r16(address + STRING_HEADER_SIZE + i * 2u);
         char ch;
         if (code == CHAR_EOS) break;
-        ch = decode_menu_char(code);
+        ch = plat_decode_char(code);
         if (ch != ' ' || (written != 0 && out[written - 1u] != ' ')) {
             out[written++] = ch;
         }

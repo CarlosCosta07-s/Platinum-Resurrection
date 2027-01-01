@@ -15,7 +15,10 @@
 #include "ui.h"
 #include "native_menu.h"
 #include "hud.h"
+void kit_target(uint8_t *canvas);
 #include "camera.h"
+#include "title_scene.h"
+#include "dialog.h"
 
 /* ganchos do eidos que não se aplicam aqui */
 long bw_arc_member_size(BwArcFile *arc, u32 member) { (void)arc; (void)member; return -1; }
@@ -160,7 +163,7 @@ void video_frame(unsigned long frame)
         int cursor, show_touch;
 
         /* A câmera 16:9 só vale para o mundo em tela cheia. */
-        plat_camera_apply(field);
+        plat_camera_apply(field || plat_title_scene() == PLAT_SCENE_TITLE);
         plat_native_menu_view(&view);
         cursor = window_active() && window_touch_cursor(&cursor_x, &cursor_y);
         show_touch = cursor || (window_active() && window_touch_shown()) ||
@@ -170,7 +173,20 @@ void video_frame(unsigned long frame)
 
         phase_start = eidos_prof_begin();
         composed = plat_ui_compose(top, bottom, scale, &layout);
+        if (field && (view.kind == PLAT_VIEW_NONE || view.kind == PLAT_VIEW_CHOICE)) {
+            static PlatDialog dialog;
+            kit_target(composed);
+            if (plat_dialog_read(&dialog)) recipe_dialog(&dialog, top, scale);
+            if (plat_dialog_read_save_info(&dialog))
+                recipe_save_info(&dialog, top, scale);
+        } else if (!field) {
+            plat_dialog_reset();
+        }
         plat_hud_draw(composed, &view, &layout, top, scale);
+        if (plat_title_scene() != PLAT_SCENE_NONE) {
+            plat_title_draw(composed);       /* substitui o quadro inteiro */
+            layout.bottom_w = 0;
+        }
         if (cursor) plat_hud_draw_cursor(composed, &layout, cursor_x, cursor_y);
         eidos_prof_end(EIDOS_PROF_UI, phase_start);
 
@@ -210,6 +226,7 @@ void video_frame(unsigned long frame)
 
 frame_done:
     plat_native_menu_advance_frame();
+    plat_title_advance_frame();
     eidos_prof_end(EIDOS_PROF_RENDER, render_start);
     eidos_prof_frame(frame);
     last_frame_end = eidos_prof_begin();

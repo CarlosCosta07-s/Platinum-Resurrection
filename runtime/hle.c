@@ -127,6 +127,19 @@ static void return_one(Cpu *s) { ret(s, 1); }
 static void save_card_backup_type(Cpu *s) { ret(s, save_compat_card_backup_type()); }
 static void save_card_load(Cpu *s) { ret(s, save_compat_card_load(s->r[0], s->r[1], s->r[2])); }
 static void save_card_save(Cpu *s) { ret(s, save_compat_card_save(s->r[0], s->r[1], s->r[2])); }
+/* O menu Salvar grava em etapas: Init dispara a escrita e Main espera o fim.
+ * Aqui a escrita é imediata e Main só devolve o resultado. */
+static uint32_t save_async_ok;
+static void save_card_save_init(Cpu *s)
+{
+    save_async_ok = save_compat_card_save(s->r[0], s->r[1], s->r[2]);
+    ret(s, 0);                                   /* lockID */
+}
+static void save_card_save_main(Cpu *s)
+{
+    if (s->r[2]) mem_w32(s->r[2], save_async_ok);
+    ret(s, 1);
+}
 
 static unsigned busy;           /* trabalho (em desvios) desde o último VBlank */
 
@@ -390,6 +403,8 @@ static struct { const char *name; void (*fn)(Cpu *); uint32_t addr; } hooks[] = 
     { "SaveData_CardBackupType", save_card_backup_type, 0 },
     { "SaveData_CardLoad", save_card_load, 0 },
     { "SaveData_CardSave", save_card_save, 0 },
+    { "SaveData_CardSave_Init", save_card_save_init, 0 },
+    { "SaveData_CardSave_Main", save_card_save_main, 0 },
     { "CARDi_Request", return_one, 0 },       /* fallback de baixo nível; Platinum usa os adaptadores acima */
     { "OS_Halt", os_halt, 0 },
     { "RTC_GetDateTimeAsync", rtc_date_time, 0 },

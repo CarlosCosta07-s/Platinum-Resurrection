@@ -33,10 +33,10 @@ Segue a ideia do modo de uma tela do [eidos](https://github.com/Project-Holon/ei
 - **No campo**, o mundo ocupa a janela inteira. A tela de toque abre com **C** ou o gatilho esquerdo.
 - **Fora do campo** e em telas ainda não redesenhadas, as duas telas ficam lado a lado, em escala inteira e sem sobreposição.
 - **Toque no gamepad:** o analógico direito move um cursor e o gatilho direito toca.
-- **Já redesenhados:** menu de pausa e Bolsa (vistos no jogo), menus de escolha e listas.
+- **Já redesenhados:** tela de título, menu principal (cartão Continue com o save), caixa de diálogo do campo, quadro de dados do save, menu de pausa e Bolsa (vistos no jogo), menus de escolha e listas.
 - **Arte original:** os ícones do menu e dos itens são lidos da sua ROM em tempo de execução (`runtime/assets.c`); nenhum é gravado no projeto.
 - **Organização:** como no eidos, cada tela é uma "receita" em `runtime/hud/`, sobre um kit comum (`kit.c`).
-- **Falta:** batalha, textos de diálogo, botões de toque, equipe, resumo, Pokédex, PC, lojas, opções, ficha do treinador e a tela inicial de saves.
+- **Falta:** batalha, diálogos fora do campo e placas, botões de toque, equipe, resumo, Pokédex, PC, lojas, opções, ficha do treinador e a tela inicial de saves. O cartão Continue ainda não mostra a equipe.
 
 `PLAT_LAYOUT=dual` inicia com as duas telas do DS.
 

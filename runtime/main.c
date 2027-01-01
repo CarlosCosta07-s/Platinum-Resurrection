@@ -16,6 +16,8 @@
 #include "prof.h"
 #include "assets.h"
 #include "native_menu.h"
+#include "title_scene.h"
+#include "dialog.h"
 
 #define TRACE 16
 
@@ -23,6 +25,14 @@ uint32_t sym_addr(const char *name)
 {
     for (unsigned i = 0; i < rt_sym_count; i++)
         if (!rt_syms[i].overlay && !strcmp(rt_syms[i].name, name)) return rt_syms[i].addr;
+    return 0;
+}
+
+/* Como sym_addr, mas também procura nas sobreposições. */
+static uint32_t sym_addr_any(const char *name)
+{
+    for (unsigned i = 0; i < rt_sym_count; i++)
+        if (!strcmp(rt_syms[i].name, name)) return rt_syms[i].addr;
     return 0;
 }
 
@@ -46,6 +56,8 @@ static int intercept(Cpu *s)
 {
     transfers++;
     plat_native_menu_observe(s->pc, s->r[0]);
+    plat_title_observe(s->pc, s->r[0]);
+    plat_dialog_observe(s->pc, s->r[0]);
     if (tracing) {
         const char *name = sym_name(s->pc);
         if (name) {
@@ -238,6 +250,12 @@ int main(int argc, char **argv)
                           sym_addr("ListMenu_ProcessInput"));
     plat_native_menu_set_item_table(sym_addr("sItemArchiveIDs"));
     plat_native_menu_set_field_entry(sym_addr("HandleInputsEventsAndProcesses"));
+    plat_dialog_init(sym_addr("Window_DrawMessageBoxWithScrollCursor"),
+                     sym_addr("Window_EraseMessageBox"),
+                     sym_addr("Window_Remove"));
+    plat_dialog_init_save_info(sym_addr_any("SaveInfoWindow_Draw"),
+                               sym_addr_any("SaveInfoWindow_Erase"));
+    plat_title_init(sym_addr_any("TitleScreen_Main"), sym_addr_any("MainMenu_Main"));
     if (!sym_addr("StartMenu_Main"))
         fprintf(stderr, "[ui] símbolo StartMenu_Main ausente; substituição do menu de pausa desativada.\n");
     if (!sym_addr("Menu_ProcessInput") && !sym_addr("Menu_ProcessInputWithSound"))

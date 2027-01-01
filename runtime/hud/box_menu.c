@@ -20,7 +20,7 @@ void recipe_box_menu(const PlatView *v, const PlatLayout *l)
     int ox, oy, ow, oh, x, y, w, h, right, low;
     unsigned columns = v->kind == PLAT_VIEW_CHOICE && v->columns ? v->columns : 1u;
     unsigned rows = v->kind == PLAT_VIEW_CHOICE && v->rows ? v->rows : v->count;
-    int cell_w = 320, row_h;
+    int cell_w = 320, row_h, fx, fy;
 
     if (rows == 0u) return;
     map_window(v, l, &ox, &oy, &ow, &oh);
@@ -29,19 +29,22 @@ void recipe_box_menu(const PlatView *v, const PlatLayout *l)
         if (need > cell_w) cell_w = need;
     }
     w = cell_w * (int)columns + 24;
-    if (w < ow + 32) w = ow + 32;
+    /* a moldura original sobra 8 pixels DS para cada lado da janela */
+    fx = 8 * l->top_w / 256 + 4;
+    fy = 8 * l->top_h / 192 + 4;
+    if (w < ow + 2 * fx) w = ow + 2 * fx;
     row_h = 58;
     if ((int)rows * row_h + 24 > H - 40) row_h = (H - 64) / (int)rows;
     h = (int)rows * row_h + 24;
-    if (h < oh + 32) h = oh + 32;
-    right = ox + ow + 16;
-    low = oy + oh + 16;
+    if (h < oh + 2 * fy) h = oh + 2 * fy;
+    right = ox + ow + fx;
+    low = oy + oh + fy;
     x = right - w;
     y = low - h;
     if (x < 8) x = 8;
     if (y < 8) y = 8;
-    if (x + w > W - 8) x = W - 8 - w;
-    if (y + h > H - 8) y = H - 8 - h;
+    if (x + w > W) x = W - w;
+    if (y + h > H) y = H - h;
 
     round_rect(x, y, w, h, 18, CHARCOAL, 255);
     cell_w = (w - 24) / (int)columns;
