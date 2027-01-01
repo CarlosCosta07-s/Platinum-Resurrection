@@ -139,3 +139,8 @@ jobs:
             runtime/bindings.c tests/test_bindings.c \
             $(pkg-config --libs sdl2) -o build/test-bindings
           ./build/test-bindings
+      - name: Run the guarded auto-run policy test
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -Iruntime \
+            runtime/autorun.c tests/test_autorun.c -o build/test-autorun
+          ./build/test-autorun
