@@ -54,7 +54,9 @@ def jump_table(seg, addr, mode, seen):
                 continue
             if mode:
                 h = seg.u16(a)
-                if h & 0xF800 == 0x2800:
+                # "cmp rX, #0; blt" é só o limite de baixo de um switch que
+                # começa em zero; o tamanho está no "cmp" anterior.
+                if h & 0xF800 == 0x2800 and h & 0xFF:
                     return (h & 0xFF) + 1
             else:
                 w = seg.u32(a)

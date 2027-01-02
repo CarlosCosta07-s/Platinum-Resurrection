@@ -452,6 +452,8 @@ static struct { const char *name; void (*fn)(Cpu *); uint32_t addr; } hooks[] = 
     { "PM_GetBackLight", return_zero, 0 },
     { "PM_SetBackLight", return_zero, 0 },
     { "DWC_Init", return_zero, 0 },             /* Wi-Fi fora do escopo */
+    /* Sem rádio: senão o ícone de sinal é desenhado sem gráficos. */
+    { "WirelessDriver_Initialized", return_zero, 0 },
     { "PMi_ReadRegister", return_zero, 0 },    /* chip de energia (ARM7) */
     { "PMi_WriteRegister", return_zero, 0 },
 };
